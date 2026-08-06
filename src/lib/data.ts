@@ -13,6 +13,8 @@ export type DocumentRow = {
   error_message: string | null;
   confidence: number | null;
   workspace_id: string | null;
+  text_content: string | null;
+  page_count: number | null;
   created_at: string;
 };
 
@@ -23,6 +25,8 @@ export type FieldRow = {
   label: string;
   value: string;
   confidence: number;
+  page_number: number | null;
+  locator: string | null;
 };
 
 export type WorkspaceRow = {
@@ -37,6 +41,17 @@ export type ActivityRow = {
   kind: string;
   title: string;
   detail: string | null;
+  document_id: string | null;
+  workspace_id: string | null;
+  created_at: string;
+};
+
+export type MemberRow = {
+  id: string;
+  workspace_id: string;
+  email: string;
+  name: string | null;
+  role: string;
   created_at: string;
 };
 
@@ -45,6 +60,10 @@ export type ReportRow = {
   title: string;
   format: string;
   summary: string | null;
+  content: string | null;
+  row_count: number;
+  document_id: string | null;
+  workspace_id: string | null;
   created_at: string;
 };
 
@@ -151,6 +170,20 @@ export function useProfile() {
         display_name: (data?.display_name as string | null) ?? null,
         avatar_url: (data?.avatar_url as string | null) ?? null,
       };
+    },
+  });
+}
+
+export function useMembers() {
+  return useQuery({
+    queryKey: ["workspace_members"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("workspace_members")
+        .select("*")
+        .order("created_at", { ascending: true });
+      if (error) throw error;
+      return (data ?? []) as MemberRow[];
     },
   });
 }

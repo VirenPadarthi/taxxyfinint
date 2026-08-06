@@ -9,7 +9,7 @@ export const processDocument = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => Input.parse(input))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const { analyzeDocument } = await import("./extract.server");
+    const { analyzeDocument, readPlainText } = await import("./extract.server");
 
     const { data: doc, error: docError } = await supabase
       .from("documents")
@@ -22,10 +22,28 @@ export const processDocument = createServerFn({ method: "POST" })
     const apiKey = process.env["LOVABLE_API_KEY"];
     if (!apiKey) throw new Error("Analysis is not configured");
 
+    const { count: previousCount } = await supabase
+      .from("extracted_fields")
+      .select("id", { count: "exact", head: true })
+      .eq("document_id", doc.id);
+
+    const startedAt = Date.now();
+
     await supabase
       .from("documents")
       .update({ status: "analyzing", error_message: null })
       .eq("id", doc.id);
+
+    await supabase.from("activity").insert({
+      user_id: userId,
+      document_id: doc.id as string,
+      workspace_id: doc.workspace_id as string | null,
+      kind: "run_started",
+      title: `Extraction run started — ${doc.name}`,
+      detail: previousCount
+        ? `Re-running over ${previousCount} existing fields`
+        : "First run for this document",
+    });
 
     try {
       const download = await supabase.storage
@@ -40,6 +58,12 @@ export const processDocument = createServerFn({ method: "POST" })
         apiKey,
       });
 
+      const plainText = await readPlainText(
+        download.data,
+        doc.mime_type as string,
+        doc.name as string,
+      );
+
       await supabase.from("documents").update({ status: "structuring" }).eq("id", doc.id);
       await supabase.from("extracted_fields").delete().eq("document_id", doc.id);
 
@@ -52,6 +76,8 @@ export const processDocument = createServerFn({ method: "POST" })
             label: f.label,
             value: f.value,
             confidence: f.confidence,
+            page_number: f.page_number,
+            locator: f.locator,
           })),
         );
         if (insertError) throw insertError;
@@ -68,6 +94,9 @@ export const processDocument = createServerFn({ method: "POST" })
           doc_type: result.doc_type,
           summary: result.summary,
           confidence: Number(average.toFixed(4)),
+          text_content: plainText,
+          page_count:
+            result.fields.reduce((max, f) => Math.max(max, f.page_number ?? 0), 0) || null,
         })
         .eq("id", doc.id);
 
@@ -77,8 +106,23 @@ export const processDocument = createServerFn({ method: "POST" })
         workspace_id: doc.workspace_id as string | null,
         kind: "structured",
         title: `${doc.name} structured`,
-        detail: `${result.fields.length} fields organized from ${result.doc_type.toLowerCase()}`,
+        detail: `${result.fields.length} fields organized from ${result.doc_type.toLowerCase()} in ${(
+          (Date.now() - startedAt) /
+          1000
+        ).toFixed(1)}s`,
       });
+
+      const delta = result.fields.length - (previousCount ?? 0);
+      if (previousCount && delta !== 0) {
+        await supabase.from("activity").insert({
+          user_id: userId,
+          document_id: doc.id as string,
+          workspace_id: doc.workspace_id as string | null,
+          kind: "output_changed",
+          title: `Output changed — ${doc.name}`,
+          detail: `${delta > 0 ? "+" : ""}${delta} fields compared with the previous run`,
+        });
+      }
 
       return { ok: true as const, fields: result.fields.length };
     } catch (error) {
@@ -88,6 +132,14 @@ export const processDocument = createServerFn({ method: "POST" })
         .from("documents")
         .update({ status: "failed", error_message: message })
         .eq("id", doc.id);
+      await supabase.from("activity").insert({
+        user_id: userId,
+        document_id: doc.id as string,
+        workspace_id: doc.workspace_id as string | null,
+        kind: "run_failed",
+        title: `Extraction run failed — ${doc.name}`,
+        detail: message,
+      });
       return { ok: false as const, message };
     }
   });

@@ -67,3 +67,40 @@ export const STATUS_LABELS: Record<string, string> = {
   ready: "Ready",
   failed: "Needs attention",
 };
+
+export const ACTIVITY_LABELS: Record<string, string> = {
+  run_started: "Extraction started",
+  structured: "Extraction complete",
+  run_failed: "Extraction failed",
+  output_changed: "Output changed",
+  workspace_assigned: "Workspace assigned",
+  report: "Report generated",
+  uploaded: "Document added",
+};
+
+export const ACTIVITY_GROUPS = [
+  { key: "extraction", label: "Extraction runs", kinds: ["run_started", "structured", "run_failed"] },
+  { key: "workspace", label: "Workspace changes", kinds: ["workspace_assigned"] },
+  { key: "output", label: "Output changes", kinds: ["output_changed", "report"] },
+] as const;
+
+export function dayKey(value: string) {
+  const date = new Date(value);
+  const today = new Date();
+  const yesterday = new Date(Date.now() - 86400000);
+  const same = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+  if (same(date, today)) return "Today";
+  if (same(date, yesterday)) return "Yesterday";
+  return date.toLocaleDateString(undefined, {
+    weekday: "long",
+    month: "long",
+    day: "numeric",
+  });
+}
+
+export function formatTime(value: string) {
+  return new Date(value).toLocaleTimeString(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}

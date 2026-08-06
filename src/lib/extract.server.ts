@@ -11,6 +11,8 @@ const ResultSchema = z.object({
       label: z.string(),
       value: z.string(),
       confidence: z.number(),
+      page_number: z.number().nullable(),
+      locator: z.string().nullable(),
     }),
   ),
 });
@@ -50,6 +52,20 @@ type Part =
   | { type: "text"; text: string }
   | { type: "file"; data: string; mediaType: string }
   | { type: "image"; image: string };
+
+export async function readPlainText(
+  blob: Blob,
+  mime: string,
+  name: string,
+): Promise<string | null> {
+  if (mime.startsWith("image/") || mime === "application/pdf") return null;
+  try {
+    const text = await blob.text();
+    return text.slice(0, 200_000);
+  } catch {
+    return null;
+  }
+}
 
 async function buildParts(
   blob: Blob,
@@ -93,6 +109,8 @@ Rules:
   - label: short human field name (e.g. "Subtotal", "Invoice date", "Vendor name", "VAT 20%").
   - value: the value exactly as it appears, keeping currency symbols and formatting.
   - confidence: 0 to 1, how certain you are the value is correct.
+  - page_number: the 1-based page the value appears on, or null when unknown.
+  - locator: a short verbatim snippet (3 to 12 words) of the source text surrounding the value, exactly as written in the document, or null when unknown.
 - Return between 4 and 40 fields. Do not invent values that are not present.`;
 
 export async function analyzeDocument(params: {
@@ -126,6 +144,11 @@ export async function analyzeDocument(params: {
           label: f.label.slice(0, 120),
           value: f.value.slice(0, 400),
           confidence: Math.min(1, Math.max(0, Number(f.confidence) || 0.8)),
+          page_number:
+            f.page_number && Number.isFinite(f.page_number)
+              ? Math.max(1, Math.round(f.page_number))
+              : null,
+          locator: f.locator ? f.locator.slice(0, 240) : null,
         })),
     };
   } catch (error) {

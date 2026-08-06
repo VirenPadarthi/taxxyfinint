@@ -17,6 +17,9 @@ import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import type { ReactNode } from "react";
+import { useWorkspaces } from "@/lib/data";
+import { WORKSPACE_COLORS } from "@/lib/format";
+import { setActiveWorkspace, useActiveWorkspace } from "@/lib/workspace";
 
 const NAV = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutGrid },
@@ -36,6 +39,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const workspaces = useWorkspaces();
+  const active = useActiveWorkspace();
+  const current = (workspaces.data ?? []).find((w) => w.id === active) ?? null;
 
   async function signOut() {
     await queryClient.cancelQueries();
@@ -58,6 +64,32 @@ export function AppShell({ children }: { children: ReactNode }) {
               AXXY
             </span>
           </Link>
+
+          <div className="mb-2 shrink-0 border-y border-border/70 py-2">
+            <button
+              onClick={() => {
+                const list = workspaces.data ?? [];
+                if (!list.length) return;
+                const index = list.findIndex((w) => w.id === active);
+                const next = list[index + 1];
+                setActiveWorkspace(index === -1 ? (list[0]?.id ?? null) : (next?.id ?? null));
+              }}
+              title={current ? `Workspace: ${current.name}` : "All workspaces"}
+              className="flex h-10 w-full items-center gap-3.5 overflow-hidden rounded-2xl px-3.5 text-muted-foreground transition-colors duration-300 hover:bg-accent/60 hover:text-foreground"
+            >
+              <span
+                className="h-[10px] w-[10px] shrink-0 rounded-full ring-2 ring-border"
+                style={{
+                  background: current
+                    ? (WORKSPACE_COLORS[current.color] ?? "var(--silver)")
+                    : "var(--silver)",
+                }}
+              />
+              <span className="truncate whitespace-nowrap text-[0.8125rem] opacity-0 transition-opacity duration-300 group-hover/rail:opacity-100">
+                {current?.name ?? "All workspaces"}
+              </span>
+            </button>
+          </div>
 
           <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overflow-x-hidden">
             {NAV.map(({ to, label, icon: Icon }) => {
