@@ -170,13 +170,17 @@ export function PageHeader({
 
 /* ---------------- Confidence ---------------- */
 
-export function Confidence({ value }: { value: number }) {
+export function Confidence({ value, className }: { value: number; className?: string }) {
   const pct = Math.round(value * 100);
   return (
     <span
-      className="inline-flex items-center gap-1.5 text-[0.6875rem] tracking-tight text-muted-foreground"
+      className={cn(
+        "inline-flex items-center gap-1.5 text-[0.6875rem] tracking-tight text-muted-foreground",
+        className,
+      )}
       title={`${pct}% confidence`}
     >
+
       <span className="h-1 w-8 overflow-hidden rounded-full bg-border">
         <span
           className="block h-full rounded-full bg-foreground/45 transition-[width] duration-700"
