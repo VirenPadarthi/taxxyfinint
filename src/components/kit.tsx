@@ -137,14 +137,19 @@ export function PageHeader({
   title,
   description,
   action,
+  className,
 }: {
   eyebrow?: string;
   title: string;
   description?: string;
   action?: ReactNode;
+  className?: string;
 }) {
   return (
-    <header className="rise flex flex-wrap items-end justify-between gap-6 pb-10">
+    <header
+      className={cn("rise flex flex-wrap items-end justify-between gap-6 pb-10", className)}
+    >
+
       <div>
         {eyebrow ? (
           <p className="mb-3 text-[0.6875rem] font-medium uppercase tracking-[0.18em] text-muted-foreground">
