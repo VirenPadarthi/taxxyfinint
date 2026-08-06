@@ -151,10 +151,12 @@ export type Database = {
           id: string
           mime_type: string
           name: string
+          page_count: number | null
           size_bytes: number
           status: string
           storage_path: string
           summary: string | null
+          text_content: string | null
           updated_at: string
           user_id: string
           workspace_id: string | null
@@ -167,10 +169,12 @@ export type Database = {
           id?: string
           mime_type?: string
           name: string
+          page_count?: number | null
           size_bytes?: number
           status?: string
           storage_path: string
           summary?: string | null
+          text_content?: string | null
           updated_at?: string
           user_id: string
           workspace_id?: string | null
@@ -183,10 +187,12 @@ export type Database = {
           id?: string
           mime_type?: string
           name?: string
+          page_count?: number | null
           size_bytes?: number
           status?: string
           storage_path?: string
           summary?: string | null
+          text_content?: string | null
           updated_at?: string
           user_id?: string
           workspace_id?: string | null
@@ -209,6 +215,8 @@ export type Database = {
           document_id: string
           id: string
           label: string
+          locator: string | null
+          page_number: number | null
           user_id: string
           value: string
         }
@@ -219,6 +227,8 @@ export type Database = {
           document_id: string
           id?: string
           label: string
+          locator?: string | null
+          page_number?: number | null
           user_id: string
           value: string
         }
@@ -229,6 +239,8 @@ export type Database = {
           document_id?: string
           id?: string
           label?: string
+          locator?: string | null
+          page_number?: number | null
           user_id?: string
           value?: string
         }
@@ -268,27 +280,36 @@ export type Database = {
       }
       reports: {
         Row: {
+          content: string | null
           created_at: string
+          document_id: string | null
           format: string
           id: string
+          row_count: number
           summary: string | null
           title: string
           user_id: string
           workspace_id: string | null
         }
         Insert: {
+          content?: string | null
           created_at?: string
+          document_id?: string | null
           format?: string
           id?: string
+          row_count?: number
           summary?: string | null
           title: string
           user_id: string
           workspace_id?: string | null
         }
         Update: {
+          content?: string | null
           created_at?: string
+          document_id?: string | null
           format?: string
           id?: string
+          row_count?: number
           summary?: string | null
           title?: string
           user_id?: string
@@ -296,7 +317,52 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "reports_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "reports_workspace_id_fkey"
+            columns: ["workspace_id"]
+            isOneToOne: false
+            referencedRelation: "workspaces"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      workspace_members: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          name: string | null
+          owner_id: string
+          role: string
+          workspace_id: string
+        }
+        Insert: {
+          created_at?: string
+          email: string
+          id?: string
+          name?: string | null
+          owner_id: string
+          role?: string
+          workspace_id: string
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          name?: string | null
+          owner_id?: string
+          role?: string
+          workspace_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workspace_members_workspace_id_fkey"
             columns: ["workspace_id"]
             isOneToOne: false
             referencedRelation: "workspaces"
