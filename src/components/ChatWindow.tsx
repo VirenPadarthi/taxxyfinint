@@ -112,7 +112,7 @@ export function ChatWindow({
                 <MessageContent
                   className={
                     message.role === "user"
-                      ? "bg-primary text-primary-foreground shadow-[var(--shadow-soft)]"
+                      ? "!bg-primary !text-primary-foreground shadow-[var(--shadow-soft)]"
                       : "bg-transparent px-0 text-foreground"
                   }
                 >
