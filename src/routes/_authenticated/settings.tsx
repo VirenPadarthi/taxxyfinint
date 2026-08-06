@@ -1,0 +1,127 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { Card, PageHeader, Button } from "@/components/kit";
+import { useProfile } from "@/lib/data";
+import { supabase } from "@/integrations/supabase/client";
+
+export const Route = createFileRoute("/_authenticated/settings")({
+  head: () => ({
+    meta: [
+      { title: "Settings — TAXXY" },
+      { name: "description", content: "Appearance, account and workspace preferences." },
+      { property: "og:title", content: "Settings — TAXXY" },
+      { property: "og:description", content: "Appearance, account and workspace preferences." },
+    ],
+  }),
+  component: SettingsPage,
+});
+
+function SettingsPage() {
+  const profile = useProfile();
+  const queryClient = useQueryClient();
+  const [name, setName] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+
+  useEffect(() => {
+    if (profile.data?.display_name) setName(profile.data.display_name);
+  }, [profile.data?.display_name]);
+
+  useEffect(() => {
+    const stored = window.localStorage.getItem("taxxy-theme");
+    const next = stored === "dark" ? "dark" : "light";
+    setTheme(next);
+    document.documentElement.classList.toggle("dark", next === "dark");
+  }, []);
+
+  function applyTheme(next: "light" | "dark") {
+    setTheme(next);
+    window.localStorage.setItem("taxxy-theme", next);
+    document.documentElement.classList.toggle("dark", next === "dark");
+  }
+
+  async function save() {
+    if (!profile.data) return;
+    await supabase
+      .from("profiles")
+      .update({ display_name: name })
+      .eq("id", profile.data.id);
+    queryClient.invalidateQueries({ queryKey: ["profile"] });
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2200);
+  }
+
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        eyebrow="Preferences"
+        title="Settings"
+        description="Keep your workspace exactly the way you like it."
+      />
+
+      <Card className="divide-y divide-border/60 p-0">
+        <Row title="Display name" description="Shown across your workspace.">
+          <div className="flex items-center gap-3">
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Your name"
+              className="h-10 w-52 rounded-2xl border border-border bg-background/60 px-4 text-sm outline-none focus:border-ring focus:shadow-[0_0_0_4px_var(--ring-soft)]"
+            />
+            <Button size="sm" variant="quiet" onClick={save}>
+              {saved ? "Saved" : "Save"}
+            </Button>
+          </div>
+        </Row>
+
+        <Row title="Appearance" description="Light for daytime review, dark for late filing.">
+          <div className="flex rounded-full border border-border p-1">
+            {(["light", "dark"] as const).map((option) => (
+              <button
+                key={option}
+                onClick={() => applyTheme(option)}
+                className={[
+                  "h-8 rounded-full px-4 text-[0.8125rem] capitalize transition-colors",
+                  theme === option
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                ].join(" ")}
+              >
+                {option}
+              </button>
+            ))}
+          </div>
+        </Row>
+
+        <Row title="Email" description="Used for sign-in and notifications.">
+          <span className="text-sm text-muted-foreground">{profile.data?.email ?? "—"}</span>
+        </Row>
+
+        <Row title="Data retention" description="Documents remain until you delete them.">
+          <span className="text-sm text-muted-foreground">Indefinite</span>
+        </Row>
+      </Card>
+    </div>
+  );
+}
+
+function Row({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-5 px-6 py-6">
+      <div>
+        <p className="text-sm">{title}</p>
+        <p className="mt-1 text-xs text-muted-foreground">{description}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
