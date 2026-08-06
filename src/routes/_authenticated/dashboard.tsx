@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { FileText, Boxes, Target, FileBarChart } from "lucide-react";
 import { Card, Counter, PageHeader, Skeleton, Empty, Button } from "@/components/kit";
 import { useActivity, useDocuments, useReports, useWorkspaces } from "@/lib/data";
-import { relativeTime } from "@/lib/format";
+import { formatRelative } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -105,7 +105,7 @@ function Dashboard() {
                   <div className="min-w-0">
                     <p className="truncate text-sm">{doc.name}</p>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      {doc.doc_type ?? "Pending"} · {relativeTime(doc.created_at)}
+                      {doc.doc_type ?? "Pending"} · {formatRelative(doc.created_at)}
                     </p>
                   </div>
                   <StatusPill status={doc.status} />
@@ -141,7 +141,7 @@ function Dashboard() {
                   <div className="min-w-0">
                     <p className="truncate text-[0.8125rem]">{item.title}</p>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      {relativeTime(item.created_at)}
+                      {formatRelative(item.created_at)}
                     </p>
                   </div>
                 </div>
