@@ -69,7 +69,7 @@ function HistoryPage() {
 
   const days = useMemo(() => {
     const allowed = group
-      ? new Set(ACTIVITY_GROUPS.find((g) => g.key === group)?.kinds ?? [])
+      ? new Set<string>(ACTIVITY_GROUPS.find((g) => g.key === group)?.kinds ?? [])
       : null;
 
     const rows = (activity.data ?? []).filter(
