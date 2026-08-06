@@ -7,6 +7,7 @@ import { Card, PageHeader, Button } from "@/components/kit";
 import { supabase } from "@/integrations/supabase/client";
 import { processDocument } from "@/lib/extract.functions";
 import { formatBytes } from "@/lib/format";
+import { createThread } from "@/lib/chat";
 
 export const Route = createFileRoute("/_authenticated/upload")({
   head: () => ({
@@ -227,6 +228,25 @@ export default function UploadPage() {
                   )}
                   {item.error && (
                     <AlertCircle className="h-4 w-4 text-destructive" strokeWidth={1.8} />
+                  )}
+                  {item.documentId && item.done && !item.error && (
+                    <Button
+                      size="sm"
+                      variant="quiet"
+                      onClick={async () => {
+                        const threadId = await createThread({
+                          title: `About ${item.name}`,
+                          documentId: item.documentId as string,
+                        });
+                        await queryClient.invalidateQueries({ queryKey: ["chat_threads"] });
+                        navigate({
+                          to: "/assistant/$threadId",
+                          params: { threadId },
+                        });
+                      }}
+                    >
+                      Ask about it
+                    </Button>
                   )}
                   {item.documentId && item.done && !item.error && (
                     <Button
