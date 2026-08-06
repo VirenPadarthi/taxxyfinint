@@ -171,11 +171,15 @@ function Stat({
 }) {
   return (
     <Card interactive className="p-6">
-      <div className="flex items-center gap-2.5 text-muted-foreground">
-        <Icon className="h-[15px] w-[15px]" strokeWidth={1.6} />
-        <span className="text-[0.75rem] font-medium tracking-tight">{label}</span>
+      <div className="flex items-center gap-3">
+        <span className="metal-mark h-8 w-8 rounded-xl">
+          <Icon className="h-[15px] w-[15px]" strokeWidth={1.6} />
+        </span>
+        <span className="text-[0.75rem] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+          {label}
+        </span>
       </div>
-      <p className="mt-5 text-[2.125rem] font-semibold tracking-[-0.03em] tabular-nums">
+      <p className="metal-text mt-5 text-[2.125rem] font-semibold tracking-[-0.03em] tabular-nums">
         <Counter value={value} />
         {suffix}
       </p>

@@ -50,7 +50,11 @@ export function Card({
   return (
     <div
       style={style}
-      className={cn("surface rounded-3xl", interactive && "lift", className)}
+      className={cn(
+        "surface reveal rounded-3xl",
+        interactive && "lift metal-edge group",
+        className,
+      )}
     >
       {children}
     </div>
@@ -156,7 +160,9 @@ export function PageHeader({
             {eyebrow}
           </p>
         ) : null}
-        <h1 className="text-4xl font-semibold tracking-tight md:text-[2.75rem]">{title}</h1>
+        <h1 className="metal-text text-4xl font-semibold tracking-[-0.028em] md:text-[2.9rem] md:leading-[1.05]">
+          {title}
+        </h1>
         {description ? (
           <p className="mt-3 max-w-xl text-[0.9375rem] leading-relaxed text-muted-foreground">
             {description}

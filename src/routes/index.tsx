@@ -68,7 +68,7 @@ function Landing() {
           className="rise text-[2.75rem] font-semibold leading-[1.06] tracking-[-0.03em] sm:text-6xl md:text-[4.5rem]"
           style={{ animationDelay: "120ms" }}
         >
-          Financial Intelligence.
+          <span className="metal-text">Financial Intelligence.</span>
           <br />
           <span className="text-muted-foreground">Without the Busywork.</span>
         </h1>
