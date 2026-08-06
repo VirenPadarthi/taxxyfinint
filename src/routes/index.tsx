@@ -1,24 +1,118 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { Atmosphere } from "@/components/Atmosphere";
+import { Button } from "@/components/kit";
+import { supabase } from "@/integrations/supabase/client";
 
-// No head() here: the home route inherits title/description/og/twitter from
-// __root.tsx, and ships no og:image so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
 export const Route = createFileRoute("/")({
-  component: Index,
+  head: () => ({
+    meta: [
+      { title: "TAXXY — Financial Intelligence Without the Busywork" },
+      {
+        name: "description",
+        content:
+          "Turn invoices, tax documents, financial statements and reports into structured, searchable business data in seconds.",
+      },
+      { property: "og:title", content: "TAXXY — Financial Intelligence Without the Busywork" },
+      {
+        property: "og:description",
+        content:
+          "Turn invoices, tax documents, financial statements and reports into structured, searchable business data in seconds.",
+      },
+    ],
+  }),
+  component: Landing,
 });
 
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
+function Landing() {
+  const [signedIn, setSignedIn] = useState(false);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSignedIn(Boolean(data.session)));
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) =>
+      setSignedIn(Boolean(session)),
+    );
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
+    <div className="relative min-h-screen overflow-hidden">
+      <Atmosphere />
+
+      <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-7">
+        <span className="text-sm font-semibold tracking-[0.28em]">TAXXY</span>
+        {signedIn ? (
+          <Link to="/dashboard">
+            <Button variant="quiet" size="sm">
+              Open workspace
+            </Button>
+          </Link>
+        ) : (
+          <Link to="/auth">
+            <Button variant="ghost" size="sm">
+              Sign in
+            </Button>
+          </Link>
+        )}
+      </header>
+
+      <section className="mx-auto flex min-h-[calc(100vh-92px)] w-full max-w-4xl flex-col justify-center px-6 pb-24">
+        <p
+          className="rise mb-8 text-[0.6875rem] font-medium uppercase tracking-[0.22em] text-muted-foreground"
+          style={{ animationDelay: "40ms" }}
+        >
+          Financial document workspace
+        </p>
+
+        <h1
+          className="rise text-[2.75rem] font-semibold leading-[1.06] tracking-[-0.03em] sm:text-6xl md:text-[4.5rem]"
+          style={{ animationDelay: "120ms" }}
+        >
+          Financial Intelligence.
+          <br />
+          <span className="text-muted-foreground">Without the Busywork.</span>
+        </h1>
+
+        <p
+          className="rise mt-8 max-w-2xl text-lg leading-relaxed text-muted-foreground"
+          style={{ animationDelay: "220ms" }}
+        >
+          Transform invoices, tax documents, financial statements and reports into
+          structured insights in seconds.
+        </p>
+
+        <div
+          className="rise mt-12 flex flex-wrap items-center gap-3"
+          style={{ animationDelay: "320ms" }}
+        >
+          <Link to={signedIn ? "/upload" : "/auth"}>
+            <Button size="lg">Upload Document</Button>
+          </Link>
+          <Link to={signedIn ? "/dashboard" : "/auth"}>
+            <Button size="lg" variant="quiet">
+              Explore Demo
+            </Button>
+          </Link>
+        </div>
+
+        <dl
+          className="rise mt-24 grid max-w-2xl grid-cols-1 gap-x-12 gap-y-8 border-t border-border/60 pt-10 sm:grid-cols-3"
+          style={{ animationDelay: "420ms" }}
+        >
+          {[
+            ["Structured in seconds", "Every figure, date and counterparty organized on arrival."],
+            ["Built for finance teams", "Workspaces, reports and audit history as standard."],
+            ["Private by default", "Your documents remain yours, encrypted and access-scoped."],
+          ].map(([title, copy]) => (
+            <div key={title}>
+              <dt className="text-sm font-medium tracking-tight">{title}</dt>
+              <dd className="mt-2 text-[0.8125rem] leading-relaxed text-muted-foreground">
+                {copy}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </section>
     </div>
   );
 }
