@@ -40,19 +40,23 @@ export function Card({
   className,
   children,
   interactive = false,
+  style,
 }: {
   className?: string;
   children: ReactNode;
   interactive?: boolean;
+  style?: React.CSSProperties;
 }) {
   return (
     <div
+      style={style}
       className={cn("surface rounded-3xl", interactive && "lift", className)}
     >
       {children}
     </div>
   );
 }
+
 
 /* ---------------- Skeleton ---------------- */
 
