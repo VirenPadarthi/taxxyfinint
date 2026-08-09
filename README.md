@@ -1,467 +1,87 @@
-# Finely Structured
+# Taxxy
 
-PROJECT
+### Open-source financial document intelligence
 
-Rebuild TAXXY from scratch.
+Taxxy is an AI-powered workspace for extracting, reading, and understanding financial documents in one place.
 
-TAXXY is a premium financial intelligence workspace that transforms messy financial documents into structured, searchable business data.
+Instead of switching between document viewers, extraction tools, and AI chat interfaces, Taxxy brings the workflow together: upload a financial document, extract its contents, inspect the document, and interact with the information through an integrated AI assistant.
 
-Do NOT make this feel like another AI website.
+## What Taxxy Does
 
-The AI should be almost invisible.
+* 📄 **Financial Document Extraction** — Extract structured information from uploaded financial documents.
+* 🔎 **Document Reading** — Read and inspect extracted document content in a focused interface.
+* 🤖 **Integrated AI Assistant** — Ask questions about document content through the built-in GPT-powered interface.
+* 🧠 **Document Understanding** — Use AI to interpret and reason over extracted financial information.
+* 📂 **Centralized Workspace** — Keep document processing and AI interaction in one workflow.
 
-The product should feel like professional financial software used by accountants, analysts, founders and finance teams.
+## Why Taxxy?
 
-Think:
+Financial documents are often difficult to work with because the information is buried inside PDFs, tables, statements, and other structured documents.
 
-Stripe Dashboard
+Taxxy is designed around a simple workflow:
 
-PayPal Business
+**Upload → Extract → Read → Ask → Understand**
 
-Apple Wallet
+The goal is to make financial-document analysis faster and more accessible without forcing users to manually move information between multiple tools.
 
-Mercury Bank
+## Product
 
-Notion
+Taxxy is currently focused on the core document-intelligence workflow.
 
-Linear
+The application is being developed as an open-source project, with the goal of expanding its document processing, AI capabilities, and financial analysis features over time.
 
-Ramp
+## Screenshots
 
-Brex
+Screenshots will be added as the interface evolves.
 
-DESIGN LANGUAGE
+## Tech Stack
 
-Elegant.
+The project is built as a modern web application with an AI-powered document-processing workflow.
 
-Minimal.
+Current technologies and integrations are documented directly in the repository as the project evolves.
 
-Professional.
+## Getting Started
 
-Premium.
+Clone the repository:
 
-Editorial.
+```bash
+git clone <YOUR-GITHUB-REPOSITORY-URL>
+cd taxxy
+```
 
-Enterprise.
+Install dependencies:
 
-High trust.
+```bash
+npm install
+```
 
-Large whitespace.
+Start the development server:
 
-Perfect typography.
-
-No generic SaaS templates.
-
-No loud gradients.
-
-No glassmorphism overload.
-
-No crypto aesthetics.
-
-No hacker themes.
-
-No glowing borders.
-
-No unnecessary icons.
-
-Every screen should communicate trust.
-
-BACKGROUND SYSTEM
-
-The background should be one of the defining visual identities.
-
-Do NOT use solid colors.
-
-Do NOT use rainbow gradients.
-
-Instead create a luxurious metallic atmospheric gradient.
-
-The base should slowly transition between:
-
-Deep Ocean Blue
-
-↓
-
-Deep Sea Moss Green
-
-↓
-
-Muted Golden Green
-
-↓
-
-Soft Champagne Gold
-
-↓
-
-Rose Gold
-
-↓
-
-Warm Ivory Silver
-
-These colors should blend organically like polished titanium under soft lighting.
-
-The gradient should never distract from the interface.
-
-It should remain subtle and premium.
-
-Almost invisible.
-
-Occasionally introduce extremely soft radial lighting that slowly moves across the background over time.
-
-Everything should feel expensive.
-
-TYPOGRAPHY
-
-Primary Font
-
-SF Pro Display
-
-Fallback
-
-Inter
-
-Large elegant headings.
-
-Excellent spacing.
-
-Perfect readability.
-
-No cramped text.
-
-NAVIGATION
-
-Left sidebar.
-
-Minimal.
-
-Icons only until hover.
-
-Sections
-
-Dashboard
-
-Upload
-
-Documents
-
-Extracted Data
-
-Workspaces
-
-Reports
-
-Search
-
-History
-
-Settings
-
-Profile
-
-Sticky.
-
-Beautiful.
-
-Rounded.
-
-HERO
-
-Entire first screen.
-
-Headline
-
-Financial Intelligence.
-Without the Busywork.
-
-Subheading
-
-Transform invoices, tax documents, financial statements and reports into structured insights in seconds.
-
-Buttons
-
-Upload Document
-
-Explore Demo
-
-Background animation should remain extremely subtle.
-
-DASHBOARD
-
-Premium overview.
-
-Cards
-
-Documents Processed
-
-Current Workspaces
-
-Extraction Accuracy
-
-Recent Activity
-
-Reports Generated
-
-Beautiful spacing.
-
-Rounded corners.
-
-Very soft shadows.
-
-Hover slightly lifts.
-
-DOCUMENT UPLOAD
-
-Large drag-and-drop zone.
-
-Supports
-
-PDF
-
-CSV
-
-Excel
-
-Images
-
-Receipts
-
-Invoices
-
-Tax Documents
-
-Contracts
-
-Financial Statements
-
-Upload animation should feel premium.
-
-Progress bars should resemble Apple.
-
-DOCUMENT VIEWER
-
-Left
-
-Original document.
-
-Right
-
-Structured extracted information.
-
-Smooth resizing.
-
-Resizable panels.
-
-Beautiful typography.
-
-Search inside document.
-
-Highlight extracted regions.
-
-AI EXPERIENCE
-
-Never repeatedly mention AI.
-
-Instead use language like
-
-Analyzing...
-
-Organizing...
-
-Structuring...
-
-Preparing Workspace...
-
-Generating Summary...
-
-Avoid saying
-
-AI Thinking...
-
-LLM...
-
-GPT...
-
-Artificial Intelligence...
-
-The experience should feel natural.
-
-EXTRACTION VIEW
-
-Beautiful cards.
-
-Categories
-
-Income
-
-Expenses
-
-Taxes
-
-Assets
-
-Liabilities
-
-Dates
-
-Vendors
-
-Clients
-
-Payments
-
-Confidence indicators should be subtle.
-
-SEARCH
-
-Powerful global search.
-
-Animated search bar.
-
-Natural language support.
-
-Beautiful suggestions.
-
-REPORTS
-
-Generate
-
-Summary
-
-CSV
-
-Excel
-
-PDF
-
-Dashboard
-
-All presented beautifully.
-
-WORKSPACES
-
-Allow multiple financial workspaces.
-
-Each workspace has
-
-Name
-
-Color
-
-Recent Activity
-
-Files
-
-Reports
-
-Members
-
-HISTORY
-
-Timeline.
-
-Beautiful.
-
-Animated.
-
-Minimal.
-
-SETTINGS
-
-Elegant.
-
-Simple.
-
-Apple inspired.
-
-ANIMATIONS
-
-Everything should feel buttery smooth.
-
-Fade.
-
-Slide.
-
-Scale.
-
-Stagger.
-
-No excessive motion.
-
-Maintain premium professionalism.
-
-MICRO INTERACTIONS
-
-Buttons gently lift.
-
-Cards slightly elevate.
-
-Hover transitions.
-
-Animated counters.
-
-Subtle cursor interactions.
-
-Loading skeletons.
-
-Beautiful empty states.
-
-MOBILE
-
-Feels like a premium native application.
-
-Not a responsive website.
-
-PERFORMANCE
-
-Fast.
-
-Lazy loading.
-
-Optimized.
-
-Minimal JavaScript.
-
-Excellent Lighthouse score.
-
-FINAL FEELING
-
-The user should think:
-
-"This feels like Stripe."
-
-"This feels trustworthy."
-
-"This feels expensive."
-
-"This feels like software used by real finance teams."
-
-Not:
-
-"This looks like another AI startup."
-
-Every design decision should reinforce professionalism, clarity, speed and confidence.
-
-This project was built with [Lovable](https://lovable.dev).
-
-**Live app**: https://taxxyfinint.lovable.app
-
-## Build with Lovable
-
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/c8c83575-710b-4821-9310-f8a10eadb33e).
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+```bash
 npm run dev
 ```
+
+The application will then be available through the local development server.
+
+## Project Status
+
+Taxxy is an actively developed project.
+
+The current version focuses on:
+
+* Financial document extraction
+* Document viewing and reading
+* AI-assisted document interaction
+* A unified document-analysis workflow
+
+More capabilities will be added as development continues.
+
+## Contributing
+
+Contributions, ideas, issues, and improvements are welcome.
+
+If you find a bug or have an idea for improving Taxxy, open an issue or submit a pull request.
+
+## License
+
+See the repository license for the current licensing terms.
