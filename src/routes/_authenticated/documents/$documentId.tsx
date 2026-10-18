@@ -5,6 +5,7 @@ import { ArrowLeft, ChevronDown, ChevronUp, Search as SearchIcon, X } from "luci
 import { Card, PageHeader, Skeleton, Empty, Confidence, Button } from "@/components/kit";
 import { useDocument, useFields, useWorkspaces } from "@/lib/data";
 import { supabase } from "@/integrations/supabase/client";
+import { EmailReportButton } from "@/components/EmailReportButton";
 import {
   CATEGORY_LABELS,
   WORKSPACE_COLORS,
@@ -216,7 +217,12 @@ function Viewer() {
               <span>{doc.page_count} pages</span>
             </>
           ) : null}
-          <span className="ml-auto inline-flex items-center gap-2">
+          {doc.status === "ready" ? (
+            <span className="ml-auto">
+              <EmailReportButton documentId={doc.id} />
+            </span>
+          ) : null}
+          <span className={`${doc.status === "ready" ? "" : "ml-auto "}inline-flex items-center gap-2`}>
             <span
               className="h-1.5 w-1.5 rounded-full"
               style={{
