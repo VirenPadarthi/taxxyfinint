@@ -169,6 +169,9 @@ export function useProfile() {
         email: user.email ?? "",
         display_name: (data?.display_name as string | null) ?? null,
         avatar_url: (data?.avatar_url as string | null) ?? null,
+        company_name: (data?.company_name as string | null) ?? null,
+        email_reports_enabled: Boolean(data?.email_reports_enabled),
+        email_after_extraction: data?.email_after_extraction !== false,
       };
     },
   });
