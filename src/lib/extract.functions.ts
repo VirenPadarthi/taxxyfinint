@@ -124,7 +124,29 @@ export const processDocument = createServerFn({ method: "POST" })
         });
       }
 
-      return { ok: true as const, fields: result.fields.length };
+      const { data: prefs } = await supabase
+        .from("profiles")
+        .select("email_reports_enabled, email_after_extraction")
+        .eq("id", userId)
+        .maybeSingle();
+      let emailed = false;
+      if (prefs?.email_reports_enabled && prefs.email_after_extraction) {
+        try {
+          const { sendDocumentEmail } = await import("./email-report.server");
+          const err = await sendDocumentEmail({
+            supabase,
+            userId,
+            email: (context.claims as { email?: string }).email ?? "",
+            documentId: doc.id as string,
+          });
+          emailed = !err;
+          if (err) console.error("Auto email failed:", err);
+        } catch (e) {
+          console.error("Auto email failed:", e);
+        }
+      }
+
+      return { ok: true as const, fields: result.fields.length, emailed };
     } catch (error) {
       const message =
         error instanceof Error ? error.message : "Processing could not be completed";
@@ -142,4 +164,27 @@ export const processDocument = createServerFn({ method: "POST" })
       });
       return { ok: false as const, message };
     }
+  });
+
+export const emailDocumentReport = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => Input.parse(input))
+  .handler(async ({ data, context }) => {
+    const { supabase, userId } = context;
+    const { data: prefs } = await supabase
+      .from("profiles")
+      .select("email_reports_enabled")
+      .eq("id", userId)
+      .maybeSingle();
+    if (!prefs?.email_reports_enabled) {
+      return { ok: false as const, message: "Turn on email reports in Settings first" };
+    }
+    const { sendDocumentEmail } = await import("./email-report.server");
+    const err = await sendDocumentEmail({
+      supabase,
+      userId,
+      email: (context.claims as { email?: string }).email ?? "",
+      documentId: data.documentId,
+    });
+    return err ? { ok: false as const, message: err } : { ok: true as const };
   });
