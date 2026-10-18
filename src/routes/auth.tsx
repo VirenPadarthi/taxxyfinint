@@ -74,6 +74,16 @@ function AuthPage() {
     navigate({ to: "/dashboard", replace: true });
   }
 
+  async function withLovable() {
+    setError(null);
+    const result = await lovable.auth.signInWithOAuth("lovable", {
+      redirect_uri: window.location.origin,
+    });
+    if (result.error) return setError("Lovable sign-in could not be completed.");
+    if (result.redirected) return;
+    navigate({ to: "/dashboard", replace: true });
+  }
+
   return (
     <div className="relative flex min-h-screen items-center justify-center overflow-hidden px-5 py-16">
       <Atmosphere />
@@ -95,6 +105,10 @@ function AuthPage() {
 
           <Button variant="quiet" className="mt-7 w-full justify-center" onClick={google}>
             Continue with Google
+          </Button>
+
+          <Button variant="quiet" className="mt-3 w-full justify-center" onClick={withLovable}>
+            Continue with Lovable
           </Button>
 
           <div className="my-6 flex items-center gap-4 text-[0.6875rem] uppercase tracking-[0.18em] text-muted-foreground">
