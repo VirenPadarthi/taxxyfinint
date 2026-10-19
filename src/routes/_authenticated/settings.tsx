@@ -23,10 +23,16 @@ function SettingsPage() {
   const [name, setName] = useState("");
   const [saved, setSaved] = useState(false);
   const [theme, setTheme] = useState<"light" | "dark">("light");
+  const [company, setCompany] = useState("");
+  const [savedKey, setSavedKey] = useState<string | null>(null);
 
   useEffect(() => {
     if (profile.data?.display_name) setName(profile.data.display_name);
   }, [profile.data?.display_name]);
+
+  useEffect(() => {
+    if (profile.data?.company_name) setCompany(profile.data.company_name);
+  }, [profile.data?.company_name]);
 
   useEffect(() => {
     const stored = window.localStorage.getItem("taxxy-theme");
@@ -50,6 +56,16 @@ function SettingsPage() {
     queryClient.invalidateQueries({ queryKey: ["profile"] });
     setSaved(true);
     setTimeout(() => setSaved(false), 2200);
+  }
+
+  async function updateProfile(patch: Record<string, unknown>, key?: string) {
+    if (!profile.data) return;
+    await supabase.from("profiles").update(patch as never).eq("id", profile.data.id);
+    await queryClient.invalidateQueries({ queryKey: ["profile"] });
+    if (key) {
+      setSavedKey(key);
+      setTimeout(() => setSavedKey(null), 2200);
+    }
   }
 
   return (
@@ -98,6 +114,39 @@ function SettingsPage() {
           <span className="text-sm text-muted-foreground">{profile.data?.email ?? "—"}</span>
         </Row>
 
+        <Row title="Company name" description="Included in emailed reports.">
+          <div className="flex items-center gap-3">
+            <input
+              value={company}
+              onChange={(e) => setCompany(e.target.value)}
+              placeholder="Company"
+              className="h-10 w-52 rounded-2xl border border-border bg-background/60 px-4 text-sm outline-none focus:border-ring focus:shadow-[0_0_0_4px_var(--ring-soft)]"
+            />
+            <Button size="sm" variant="quiet" onClick={() => updateProfile({ company_name: company }, "company")}>
+              {savedKey === "company" ? "Saved" : "Save"}
+            </Button>
+          </div>
+        </Row>
+
+        <Row
+          title="Email reports"
+          description="Send summaries, extracted data and a slide deck to your sign-up email."
+        >
+          <Toggle
+            on={Boolean(profile.data?.email_reports_enabled)}
+            onChange={(v) => updateProfile({ email_reports_enabled: v })}
+          />
+        </Row>
+
+        {profile.data?.email_reports_enabled ? (
+          <Row title="Send after each extraction" description="Email automatically when a document is ready.">
+            <Toggle
+              on={Boolean(profile.data?.email_after_extraction)}
+              onChange={(v) => updateProfile({ email_after_extraction: v })}
+            />
+          </Row>
+        ) : null}
+
         <Row title="Data retention" description="Documents remain until you delete them.">
           <span className="text-sm text-muted-foreground">Indefinite</span>
         </Row>
@@ -123,5 +172,24 @@ function Row({
       </div>
       {children}
     </div>
+  );
+}
+
+function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button
+      role="switch"
+      aria-checked={on}
+      onClick={() => onChange(!on)}
+      className={[
+        "relative h-7 w-12 rounded-full border border-border transition-colors",
+        on ? "bg-primary" : "bg-muted",
+      ].join(" ")}
+    >
+      <span
+        className="absolute top-[2px] rounded-full bg-background shadow transition-transform"
+        style={{ height: 22, width: 22, left: 2, transform: on ? "translateX(20px)" : "none" }}
+      />
+    </button>
   );
 }
