@@ -60,7 +60,7 @@ function SettingsPage() {
 
   async function updateProfile(patch: Record<string, unknown>, key?: string) {
     if (!profile.data) return;
-    await supabase.from("profiles").update(patch).eq("id", profile.data.id);
+    await supabase.from("profiles").update(patch as never).eq("id", profile.data.id);
     await queryClient.invalidateQueries({ queryKey: ["profile"] });
     if (key) {
       setSavedKey(key);
@@ -172,5 +172,24 @@ function Row({
       </div>
       {children}
     </div>
+  );
+}
+
+function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button
+      role="switch"
+      aria-checked={on}
+      onClick={() => onChange(!on)}
+      className={[
+        "relative h-7 w-12 rounded-full border border-border transition-colors",
+        on ? "bg-primary" : "bg-muted",
+      ].join(" ")}
+    >
+      <span
+        className="absolute top-[2px] rounded-full bg-background shadow transition-transform"
+        style={{ height: 22, width: 22, left: 2, transform: on ? "translateX(20px)" : "none" }}
+      />
+    </button>
   );
 }
