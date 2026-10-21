@@ -4,6 +4,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Card, PageHeader, Button } from "@/components/kit";
 import { useProfile } from "@/lib/data";
 import { supabase } from "@/integrations/supabase/client";
+import { useServerFn } from "@tanstack/react-start";
+import { useNavigate } from "@tanstack/react-router";
+import { deleteMyAccount } from "@/lib/account.functions";
+import { LegalLinks } from "@/components/LegalPage";
 
 export const Route = createFileRoute("/_authenticated/settings")({
   head: () => ({
@@ -150,7 +154,14 @@ function SettingsPage() {
         <Row title="Data retention" description="Documents remain until you delete them.">
           <span className="text-sm text-muted-foreground">Indefinite</span>
         </Row>
+
+        <Row title="Daily limits" description="Fair use per 24 hours.">
+          <span className="text-sm text-muted-foreground">10 documents · 60 messages · 15 MB files</span>
+        </Row>
+
+        <DeleteAccountRow />
       </Card>
+      <LegalLinks />
     </div>
   );
 }
@@ -191,5 +202,52 @@ function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void 
         style={{ height: 22, width: 22, left: 2, transform: on ? "translateX(20px)" : "none" }}
       />
     </button>
+  );
+}
+
+function DeleteAccountRow() {
+  const remove = useServerFn(deleteMyAccount);
+  const navigate = useNavigate();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function run() {
+    setBusy(true);
+    setError(null);
+    const res = await remove().catch(() => ({ ok: false as const, message: "Could not delete the account" }));
+    if (!res.ok) {
+      setBusy(false);
+      setError(res.message);
+      return;
+    }
+    await supabase.auth.signOut();
+    void navigate({ to: "/", replace: true });
+  }
+
+  return (
+    <Row
+      title="Delete account"
+      description={error ?? "Permanently remove your account, documents, conversations and reports."}
+    >
+      {confirming ? (
+        <div className="flex items-center gap-2">
+          <Button size="sm" variant="quiet" onClick={() => setConfirming(false)} disabled={busy}>
+            Cancel
+          </Button>
+          <button
+            onClick={() => void run()}
+            disabled={busy}
+            className="h-9 rounded-full bg-destructive px-4 text-[0.8125rem] text-destructive-foreground disabled:opacity-60"
+          >
+            {busy ? "Deleting..." : "Delete everything"}
+          </button>
+        </div>
+      ) : (
+        <Button size="sm" variant="quiet" onClick={() => setConfirming(true)}>
+          Delete account
+        </Button>
+      )}
+    </Row>
   );
 }

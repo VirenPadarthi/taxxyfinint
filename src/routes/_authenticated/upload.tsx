@@ -1,3 +1,4 @@
+import { isFileTooLarge } from "@/lib/limits";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useRef, useState } from "react";
 import { UploadCloud, Check, AlertCircle } from "lucide-react";
@@ -81,6 +82,22 @@ export default function UploadPage() {
           { id: localId, name: file.name, size: file.size, progress: 6, stage: "Uploading" },
           ...prev,
         ]);
+
+        if (isFileTooLarge(file.size)) {
+          setItems((prev) => [
+            {
+              id: localId,
+              name: file.name,
+              size: file.size,
+              progress: 100,
+              stage: "Needs attention",
+              error: "File is larger than 15 MB",
+              done: true,
+            },
+            ...prev.filter((it) => it.id !== localId),
+          ]);
+          continue;
+        }
 
         const path = `${user.id}/${crypto.randomUUID()}-${file.name.replace(/[^\w.\-]/g, "_")}`;
 

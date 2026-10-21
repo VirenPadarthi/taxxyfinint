@@ -22,6 +22,19 @@ export const processDocument = createServerFn({ method: "POST" })
     const apiKey = process.env["LOVABLE_API_KEY"];
     if (!apiKey) throw new Error("Analysis is not configured");
 
+    const { LIMITS, since24h, isOverLimit } = await import("./limits");
+    const { count: runsToday } = await supabase
+      .from("activity")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .eq("kind", "run_started")
+      .gte("created_at", since24h());
+    if (isOverLimit(runsToday ?? 0, LIMITS.documentsPerDay)) {
+      const message = `Daily limit reached: ${LIMITS.documentsPerDay} documents per 24 hours. Please try again tomorrow.`;
+      await supabase.from("documents").update({ status: "failed", error_message: message }).eq("id", doc.id);
+      return { ok: false as const, message };
+    }
+
     const { count: previousCount } = await supabase
       .from("extracted_fields")
       .select("id", { count: "exact", head: true })

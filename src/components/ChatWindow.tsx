@@ -134,7 +134,9 @@ export function ChatWindow({
 
           {error ? (
             <p className="px-4 py-3 text-sm text-destructive">
-              That request could not be completed. Please try again.
+              {error.message?.includes("Daily limit")
+                ? error.message
+                : "That request could not be completed. Please try again."}
             </p>
           ) : null}
         </ConversationContent>

@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createClient } from "@supabase/supabase-js";
 import { convertToModelMessages, streamText, type UIMessage } from "ai";
 import { createLovableAiGatewayProvider } from "@/lib/ai-gateway.server";
+import { LIMITS, since24h, isOverLimit } from "@/lib/limits";
 import type { Database } from "@/integrations/supabase/types";
 
 function createSupabaseFetch(key: string): typeof fetch {
@@ -59,6 +60,19 @@ export const Route = createFileRoute("/api/chat")({
         const threadId = body.threadId;
         if (!Array.isArray(messages) || !threadId) {
           return new Response("Invalid request", { status: 400 });
+        }
+
+        const { count: sentToday } = await supabase
+          .from("chat_messages")
+          .select("id", { count: "exact", head: true })
+          .eq("user_id", userId)
+          .eq("role", "user")
+          .gte("created_at", since24h());
+        if (isOverLimit(sentToday ?? 0, LIMITS.assistantMessagesPerDay)) {
+          return new Response(
+            `Daily limit reached: ${LIMITS.assistantMessagesPerDay} messages per 24 hours.`,
+            { status: 429 },
+          );
         }
 
         const { data: thread } = await supabase
