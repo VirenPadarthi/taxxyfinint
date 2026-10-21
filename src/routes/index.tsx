@@ -1,3 +1,4 @@
+import { LegalLinks } from "@/components/LegalPage";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Atmosphere } from "@/components/Atmosphere";
@@ -112,6 +113,7 @@ function Landing() {
             </div>
           ))}
         </dl>
+        <div className="mt-16"><LegalLinks /></div>
       </section>
     </div>
   );
