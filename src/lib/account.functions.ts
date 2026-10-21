@@ -23,7 +23,7 @@ export const deleteMyAccount = createServerFn({ method: "POST" })
       "workspace_members",
       "workspaces",
     ] as const) {
-      const col = table === "workspaces" ? "owner_id" : "user_id";
+      const col = table === "workspace_members" ? "owner_id" : "user_id";
       const { error } = await supabase.from(table).delete().eq(col as never, userId);
       if (error) console.error(`delete ${table}`, error.message);
     }
