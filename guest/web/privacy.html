@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Privacy — TAXXY</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar"><div class="brand"><span class="logo" aria-hidden="true">T</span><span>TAXXY</span></div></header>
+    <main class="legal">
+      <h1>Privacy notice</h1>
+      <p class="notice warn">DRAFT — prepared for review by a qualified attorney before TAXXY accepts real documents. Items in [BRACKETS] must be completed by the operator.</p>
+      <p><strong>Operator:</strong> [OPERATOR LEGAL NAME], [CONTACT EMAIL]. <strong>Effective:</strong> [DATE].</p>
+
+      <h2>The short version</h2>
+      <ul>
+        <li>There are no accounts. A session exists only in the browser tab that started it.</li>
+        <li>A session ends when you click <em>End session and delete data</em>, close or reload the tab, leave the page, after 15 minutes without activity, or 60 minutes after it started — whichever comes first.</li>
+        <li>When a session ends, TAXXY deletes the files, extracted data, conversation and web results it stored for it. The server checks for ended sessions about once a minute, and runs a final storage check about 5 minutes later.</li>
+        <li>Some copies are outside TAXXY's deletion: files you download, records kept by the AI provider under its own policy, and short-lived infrastructure records described below.</li>
+        <li>On the public showcase, uploading your own documents is turned off. Only invented sample documents are used.</li>
+      </ul>
+
+      <h2>What TAXXY handles</h2>
+      <ul>
+        <li><strong>Files you add.</strong> Synthetic samples on the public showcase. If document uploads are enabled: the PDF, image, Excel, CSV or text file you choose (up to 10 MB).</li>
+        <li><strong>Data derived from them.</strong> Text read from the file, extracted values and their source references, a short summary, and items the document doesn't contain.</li>
+        <li><strong>Your questions and the answers</strong> in the session.</li>
+        <li><strong>Web search topics you confirm</strong> and the results returned.</li>
+        <li><strong>Technical records.</strong> A random session identifier, a one-way hash of your session credential, timestamps, document type and processing status, file size and page or sheet counts, and usage counters. Rate-limit counters use a keyed hash of your network address combined with the date. TAXXY does not store your address itself.</li>
+      </ul>
+      <p>TAXXY does not use cookies, analytics, advertising trackers or third-party error reporting. The session credential is kept only in the open tab's memory.</p>
+
+      <h2>Why it is processed</h2>
+      <p>To produce the breakdown, citations, answers and exports you ask for; to keep the service secure and prevent abuse; and to enforce usage and spending limits.</p>
+
+      <h2>Who receives it</h2>
+      <ul>
+        <li><strong>Cloudflare</strong> hosts the app (Workers), the temporary database (D1), private file storage (R2) and the job queue. Cloudflare processes network information such as IP addresses to deliver and protect the service.</li>
+        <li><strong>Google (Gemini API)</strong>, when live analysis is on, receives PDFs and images as files, and spreadsheets, CSV and text as extracted text. Its analysis and your questions are sent together with the relevant extracted text. TAXXY uses the paid tier, where Google's published pricing states that content is not used to improve its products. Google says it keeps prompts and responses for a limited period to detect abuse. [OPERATOR: confirm the project's "Logs and datasets" setting is off and record the date checked.]</li>
+        <li><strong>Perplexity (Search API)</strong>, when web search is on, receives <em>only</em> the topic text you review and confirm. TAXXY blocks topics that contain values from your document, email addresses, long numbers or money amounts.</li>
+        <li><strong>OpenAI (API)</strong> is only used if the operator configures it <em>instead of</em> Google. The provider is named before you start a session, and TAXXY never switches a session to a different provider automatically.</li>
+      </ul>
+      <p>TAXXY does not sell or share your data for advertising.</p>
+
+      <h2>How long it is kept</h2>
+      <table class="fields">
+        <thead><tr><th scope="col">What</th><th scope="col">Where</th><th scope="col">How long</th></tr></thead>
+        <tbody>
+          <tr><td>Your file</td><td>Cloudflare R2 (private)</td><td>Until the session ends, then deleted at the next cleanup run (normally within about a minute). A storage rule deletes anything left under session storage after 1 day as a backstop.</td></tr>
+          <tr><td>Extracted text, values, chat, web results</td><td>Cloudflare D1, encrypted with a per-session key</td><td>Deleted with the session. D1 keeps an automatic point-in-time recovery history that cannot be turned off (30 days on the paid plan). That history contains these fields only as ciphertext. The per-session key is destroyed first at cleanup, and it was kept only in R2, which has no version history.</td></tr>
+          <tr><td>Technical records (status, timestamps, document type, sizes, counters)</td><td>Cloudflare D1</td><td>The session's records are deleted with it. A small record without your credential remains for about 5 minutes for the final storage check. Copies can remain in D1's 30-day recovery history.</td></tr>
+          <tr><td>Application logs</td><td>Cloudflare Workers logs</td><td>Event names and counts only. No document content, questions, credentials or IP addresses are logged by TAXXY. Retention follows Cloudflare's Workers Logs settings. [OPERATOR: record the retention period.]</td></tr>
+          <tr><td>Content sent to the AI or search provider</td><td>Google / Perplexity / OpenAI</td><td>Under that provider's own terms and retention, which TAXXY's deletion does not reach.</td></tr>
+          <tr><td>Files you download</td><td>Your device</td><td>Until you delete them.</td></tr>
+        </tbody>
+      </table>
+
+      <h2>Your choices</h2>
+      <p>You can end a session at any time with <em>End session and delete data</em>. Because TAXXY has no accounts and deletes session data automatically, it usually cannot find data about you after a session ends. Questions: [CONTACT EMAIL].</p>
+
+      <h2>Before relying on results</h2>
+      <p>Extracted values, calculations and answers can be wrong. TAXXY labels where each value came from and which checks passed. Confirm anything important against the original document and with a qualified professional.</p>
+
+      <h2>Children</h2>
+      <p>TAXXY is not intended for anyone under 18.</p>
+
+      <h2>Changes</h2>
+      <p>Material changes will be posted here with a new effective date.</p>
+    </main>
+  </body>
+</html>

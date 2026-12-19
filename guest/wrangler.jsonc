@@ -1,0 +1,88 @@
+// TAXXY guest app — Cloudflare Worker + static assets + D1 + private R2 + Queue + Cron.
+// Fill the database_id values after `wrangler d1 create` (see README). Secrets are set with
+// `wrangler secret put` and never committed. Staging and production use separate resources.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "taxxy-guest",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  // workers.dev URL for the first launch; switch to a custom domain route when you have one.
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./web",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"],
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "404-page"
+  },
+  "limits": { "cpu_ms": 60000 },
+  // Logs contain only TAXXY's own event lines (no document text, prompts, tokens or IPs).
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
+  "triggers": { "crons": ["* * * * *"] },
+
+  // ---------------- production (default env) ----------------
+  "vars": {
+    "REAL_INTAKE": "off",
+    "DEMO_LIVE_AI": "0",
+    "DOC_PROVIDER": "gemini",
+    "SEARCH_PROVIDER": "none",
+    "GEMINI_MODEL": "gemini-3.6-flash",
+    "IDLE_TIMEOUT_SECONDS": "900",
+    "MAX_LIFETIME_SECONDS": "3600",
+    "PURGE_GRACE_SECONDS": "300",
+    "CLEANUP_INTERVAL_SECONDS": "60",
+    "DAILY_PROVIDER_BUDGET_USD": "1",
+    "GLOBAL_DEMO_PROVIDER_CALLS_PER_DAY": "150",
+    "GLOBAL_REAL_PROVIDER_CALLS_PER_DAY": "0",
+    "GLOBAL_SEARCH_CALLS_PER_DAY": "50",
+    "GLOBAL_SESSIONS_PER_DAY": "3000",
+    "MAX_ACTIVE_SESSIONS": "300",
+    "CLIENT_SESSIONS_PER_HOUR": "12",
+    "PRICE_IN_PER_M_USD": "1.50",
+    "PRICE_OUT_PER_M_USD": "7.50",
+    "PRICE_SEARCH_PER_REQUEST_USD": "0.005"
+  },
+  "d1_databases": [{ "binding": "DB", "database_name": "taxxy-prod", "database_id": "REPLACE_WITH_PROD_D1_ID", "migrations_dir": "migrations" }],
+  "r2_buckets": [{ "binding": "DOCS", "bucket_name": "taxxy-prod-docs" }],
+  "queues": {
+    "producers": [{ "binding": "JOBS", "queue": "taxxy-prod-jobs" }],
+    "consumers": [{ "queue": "taxxy-prod-jobs", "max_batch_size": 1, "max_concurrency": 4, "max_retries": 3, "dead_letter_queue": "taxxy-prod-jobs-dlq" }]
+  },
+
+  "env": {
+    // ---------------- staging (private real-document testing) ----------------
+    "staging": {
+      "name": "taxxy-guest-staging",
+      "workers_dev": true,
+      "triggers": { "crons": ["* * * * *"] },
+      "vars": {
+        "REAL_INTAKE": "staging",
+        "DEMO_LIVE_AI": "1",
+        "DOC_PROVIDER": "gemini",
+        "SEARCH_PROVIDER": "perplexity",
+        "GEMINI_MODEL": "gemini-3.6-flash",
+        "IDLE_TIMEOUT_SECONDS": "300",
+        "MAX_LIFETIME_SECONDS": "900",
+        "PURGE_GRACE_SECONDS": "120",
+        "CLEANUP_INTERVAL_SECONDS": "60",
+        "DAILY_PROVIDER_BUDGET_USD": "0.50",
+        "GLOBAL_DEMO_PROVIDER_CALLS_PER_DAY": "30",
+        "GLOBAL_REAL_PROVIDER_CALLS_PER_DAY": "30",
+        "GLOBAL_SEARCH_CALLS_PER_DAY": "20",
+        "GLOBAL_SESSIONS_PER_DAY": "200",
+        "MAX_ACTIVE_SESSIONS": "20",
+        "CLIENT_SESSIONS_PER_HOUR": "12",
+        "PRICE_IN_PER_M_USD": "1.50",
+        "PRICE_OUT_PER_M_USD": "7.50",
+        "PRICE_SEARCH_PER_REQUEST_USD": "0.005"
+      },
+      "d1_databases": [{ "binding": "DB", "database_name": "taxxy-staging", "database_id": "REPLACE_WITH_STAGING_D1_ID", "migrations_dir": "migrations" }],
+      "r2_buckets": [{ "binding": "DOCS", "bucket_name": "taxxy-staging-docs" }],
+      "queues": {
+        "producers": [{ "binding": "JOBS", "queue": "taxxy-staging-jobs" }],
+        "consumers": [{ "queue": "taxxy-staging-jobs", "max_batch_size": 1, "max_concurrency": 2, "max_retries": 3, "dead_letter_queue": "taxxy-staging-jobs-dlq" }]
+      }
+    }
+  }
+}

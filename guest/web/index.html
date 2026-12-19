@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>TAXXY — read financial documents, then delete them</title>
+    <meta name="description" content="Open-source financial document reader. No account. Temporary sessions that delete themselves." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/styles.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <div class="wash" aria-hidden="true"></div>
+    <header class="topbar">
+      <div class="brand"><span class="logo" aria-hidden="true">T</span><span>TAXXY</span></div>
+      <div id="session-bar" class="session-bar" hidden>
+        <span id="session-mode" class="pill"></span>
+        <span id="session-timer" class="timer" aria-live="off"></span>
+        <button id="end-session" class="danger" type="button">End session and delete data</button>
+      </div>
+    </header>
+    <div id="expiry-warning" class="banner warn" role="alert" hidden>
+      <span id="expiry-text"></span>
+      <button id="stay" type="button">Keep working</button>
+    </div>
+    <main id="main" tabindex="-1">
+      <noscript><p class="card">TAXXY needs JavaScript to run in your browser. Nothing is sent anywhere until you start a session.</p></noscript>
+      <div id="view"></div>
+    </main>
+    <footer class="foot">
+      <a href="/privacy" target="_blank" rel="noopener">Privacy</a>
+      <a href="/terms" target="_blank" rel="noopener">Terms</a>
+      <a href="/security" target="_blank" rel="noopener">Security</a>
+      <a href="https://github.com/VirenPadarthi/taxxyfinint" target="_blank" rel="noopener noreferrer">Source code</a>
+      <span>Informational tool — not tax, legal or financial advice.</span>
+    </footer>
+    <div id="live" class="sr-only" aria-live="polite"></div>
+  </body>
+</html>

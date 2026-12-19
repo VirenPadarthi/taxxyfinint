@@ -1,0 +1,10 @@
+Date,Description,Amount,Balance
+2026-10-01,Opening balance,,8450.12
+2026-10-02,Card payment - Corner Market,-64.18,8385.94
+2026-10-05,Payroll deposit - Example Employer Inc,3120.00,11505.94
+2026-10-07,Rent - Lakeview Apartments,-1850.00,9655.94
+2026-10-12,Utility - City Power & Water,-142.77,9513.17
+2026-10-15,"Transfer to savings, ref 7731",-500.00,9013.17
+2026-10-20,Card payment - Fuel Stop,-48.90,8964.27
+2026-10-28,Interest paid,1.84,8966.11
+2026-10-31,Closing balance,,8966.11
