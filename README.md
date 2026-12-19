@@ -76,6 +76,15 @@ The current version focuses on:
 
 More capabilities will be added as development continues.
 
+## No-login guest app (`guest/`)
+
+`guest/` contains the public, account-free version of TAXXY.
+
+- **GitHub Pages edition (default).** Runs entirely in the visitor's browser: documents never leave the tab except to the AI service the visitor chooses with their own free key (Groq for their documents, Gemini only for synthetic samples). It's deployed by `.github/workflows/pages.yml`. See `guest/docs/PAGES_EDITION.md`.
+- **Server edition (optional).** A Cloudflare Worker with temporary server-side sessions and deletion. See `guest/README.md`.
+
+The account-based app in `src/` is unchanged.
+
 ## Contributing
 
 Contributions, ideas, issues, and improvements are welcome.

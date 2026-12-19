@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Privacy — TAXXY</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar"><div class="brand"><span class="logo" aria-hidden="true">T</span><span>TAXXY</span></div></header>
+    <main class="legal">
+      <h1>Privacy notice</h1>
+      <p class="notice warn">DRAFT — to be reviewed by a qualified attorney. Items in [BRACKETS] must be completed by the operator.</p>
+      <p><strong>Operator:</strong> [OPERATOR NAME], [CONTACT EMAIL]. <strong>Effective:</strong> [DATE].</p>
+      <h2>The short version</h2>
+      <ul>
+        <li>TAXXY is a static website hosted on GitHub Pages. It has no server, no database, no accounts, no cookies and no analytics.</li>
+        <li>Files you add are read inside your browser tab and kept only in that tab's memory. TAXXY never writes them to browser storage, and they are never sent to the operator.</li>
+        <li>If you enter an API key, your browser sends content directly to that AI provider under your key and the provider's terms. Your own documents go only to Groq, never to Google Gemini.</li>
+        <li>Ending the session, closing or reloading the tab, leaving the page, 15 minutes of inactivity or 60 minutes in total removes everything from the tab's memory.</li>
+      </ul>
+      <h2>What is handled, and where</h2>
+      <table class="fields">
+        <thead><tr><th scope="col">What</th><th scope="col">Where it goes</th><th scope="col">How long</th></tr></thead>
+        <tbody>
+          <tr><td>Files you add, extracted text and values, your questions and answers, web results</td><td>Your browser tab's memory only</td><td>Until the session ends (see above)</td></tr>
+          <tr><td>Your API keys</td><td>Tab memory; each is sent only to its own provider</td><td>Until the session ends</td></tr>
+          <tr><td>Text of your own documents (or the image, for photos), your questions and the extracted values</td><td>Groq, from your browser, under your Groq key</td><td>Groq's terms. Groq states it does not train on API inputs; retention depends on your Groq account's Data Controls, including an optional zero-data-retention setting.</td></tr>
+          <tr><td>Synthetic sample documents and questions about them</td><td>Google Gemini, only if you entered a Gemini key</td><td>Google's terms. Free-tier content is used to improve Google's products, which is why your own documents are never sent there.</td></tr>
+          <tr><td>Web search topics you confirm</td><td>Groq (built-in web search), under your key</td><td>Groq's terms</td></tr>
+          <tr><td>Page requests (IP address, browser details)</td><td>GitHub Pages, which serves the site</td><td>GitHub's privacy statement</td></tr>
+          <tr><td>Files you download</td><td>Your device</td><td>Until you delete them</td></tr>
+        </tbody>
+      </table>
+      <h2>Why</h2>
+      <p>To show you a breakdown of your document with sources, answer your questions, and run searches you ask for.</p>
+      <h2>Your choices</h2>
+      <p>Use the site without any key to try invented samples only. Use <em>End session and delete data</em> at any time. The operator never receives your documents, so it cannot retrieve or delete copies held by Groq or Google; manage those in your own provider account. Questions: [CONTACT EMAIL].</p>
+      <h2>Before relying on results</h2>
+      <p>Extracted values, calculations and answers can be wrong. Check anything important against the original document and with a qualified professional.</p>
+      <h2>Children</h2>
+      <p>TAXXY is not intended for anyone under 18.</p>
+    </main>
+  </body>
+</html>

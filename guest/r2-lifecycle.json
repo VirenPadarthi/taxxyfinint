@@ -1,0 +1,11 @@
+{
+  "rules": [
+    {
+      "id": "backstop-delete-session-objects-after-1-day",
+      "enabled": true,
+      "conditions": { "prefix": "s/" },
+      "deleteObjectsTransition": { "condition": { "type": "Age", "maxAge": 86400 } },
+      "abortMultipartUploadsTransition": { "condition": { "type": "Age", "maxAge": 86400 } }
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+# Builds the browser-only TAXXY edition (guest/) and publishes it to GitHub Pages.
+# One-time setup: repository Settings → Pages → Source: "GitHub Actions".
+name: Deploy TAXXY to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths: ["guest/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: guest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install build tools (no runtime dependencies)
+        run: npm install --no-save --no-audit --no-fund esbuild@0.25 typescript@5.9 @types/node@22
+      - name: Type-check
+        run: npx tsc -p tsconfig.pages.json && npx tsc -p tsconfig.json
+      - name: Tests
+        run: node --test test/*.test.ts
+      - name: Build site
+        run: node scripts/build-pages.mjs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: guest/_site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

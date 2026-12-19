@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Security — TAXXY</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <header class="topbar"><div class="brand"><span class="logo" aria-hidden="true">T</span><span>TAXXY</span></div></header>
+    <main class="legal">
+      <h1>Security and responsible disclosure</h1>
+      <p class="notice warn">DRAFT — the operator must set the contact address before publishing. The safe-harbour wording below needs attorney review.</p>
+
+      <h2>Report a vulnerability</h2>
+      <p>Email <strong>[SECURITY CONTACT EMAIL]</strong> with steps to reproduce and the impact. Please don't include real personal or financial data in your report. We aim to acknowledge reports within [N] business days.</p>
+
+      <h2>Testing guidelines</h2>
+      <ul>
+        <li>Test only with sessions you created and with synthetic data.</li>
+        <li>Don't access, modify or try to retain anyone else's data. If you reach it by accident, stop and tell us.</li>
+        <li>No denial-of-service, spam, automated high-volume requests, or attempts to run up AI or search costs.</li>
+        <li>No social engineering or physical attacks, and no testing of Cloudflare, Google, Perplexity or OpenAI infrastructure itself.</li>
+      </ul>
+      <p>[ATTORNEY TO DRAFT: safe-harbour statement for good-faith research that follows these guidelines.]</p>
+
+      <h2>How TAXXY protects session data</h2>
+      <ul>
+        <li>Every request is authorised on the server against one active session. A document or source ID alone grants nothing.</li>
+        <li>Credentials are random, kept only in the tab's memory, and stored on the server only as a hash.</li>
+        <li>Document-derived database fields are encrypted with a per-session key that is destroyed when the session ends.</li>
+        <li>Files are format-checked from their bytes. Macros, scripts, encrypted files and oversized archives are rejected. TAXXY never runs or renders uploaded PDFs.</li>
+        <li>A strict Content Security Policy is applied, no cookies or third-party scripts are used, and output is escaped.</li>
+      </ul>
+      <p>TAXXY has not been through an independent security audit or certification.</p>
+    </main>
+  </body>
+</html>

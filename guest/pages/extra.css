@@ -1,0 +1,6 @@
+.bad-banner { background: var(--bad-bg); color: var(--bad); border-bottom: 1px solid #f3c2c5; flex-direction: column; align-items: stretch; }
+.bad-banner .notice { background: transparent; padding: 0; }
+.err details { margin-top: 6px; }
+.err .actions { margin-top: 8px; }
+dialog.wide { max-width: 640px; }
+dialog .stack > label { margin-top: 10px; }

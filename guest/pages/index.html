@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src https://api.groq.com https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'" />
+    <meta name="referrer" content="no-referrer" />
+    <title>TAXXY — read financial documents in your browser</title>
+    <meta name="description" content="Open-source financial document reader. No account, no server: documents stay in your browser tab." />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <div class="wash" aria-hidden="true"></div>
+    <header class="topbar">
+      <div class="brand"><span class="logo" aria-hidden="true">T</span><span>TAXXY</span></div>
+      <div class="session-bar">
+        <span id="session-bar" class="session-bar" hidden>
+          <span class="pill">In-browser session</span>
+          <span id="session-timer" class="timer"></span>
+          <button id="end-session" class="danger" type="button">End session and delete data</button>
+        </span>
+        <button id="open-settings" type="button">Settings</button>
+      </div>
+    </header>
+    <div id="offline" class="banner warn" role="status" hidden>You're offline. Anything already on screen still works; AI features need a connection.</div>
+    <div id="global-error" class="banner bad-banner" hidden></div>
+    <div id="expiry-warning" class="banner warn" role="alert" hidden>
+      <span id="expiry-text"></span>
+      <button id="stay" type="button">Keep working</button>
+    </div>
+    <main id="main" tabindex="-1">
+      <noscript><p class="card">TAXXY runs entirely in your browser and needs JavaScript.</p></noscript>
+      <div id="view"></div>
+    </main>
+    <footer class="foot">
+      <a href="privacy.html" target="_blank" rel="noopener">Privacy</a>
+      <a href="terms.html" target="_blank" rel="noopener">Terms</a>
+      <a href="security.html" target="_blank" rel="noopener">Security</a>
+      <a href="https://github.com/VirenPadarthi/taxxyfinint" target="_blank" rel="noopener noreferrer">Source code</a>
+      <span>Informational tool — not tax, legal or financial advice.</span>
+    </footer>
+    <div id="live" class="sr-only" aria-live="polite"></div>
+  </body>
+</html>

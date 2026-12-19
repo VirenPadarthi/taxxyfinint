@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Security — TAXXY</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar"><div class="brand"><span class="logo" aria-hidden="true">T</span><span>TAXXY</span></div></header>
+    <main class="legal">
+      <h1>Security and responsible disclosure</h1>
+      <p class="notice warn">DRAFT — the operator must set the contact address before publishing.</p>
+      <h2>Report a vulnerability</h2>
+      <p>Email <strong>[SECURITY CONTACT EMAIL]</strong> with steps to reproduce. Please don't include real personal or financial data.</p>
+      <h2>How TAXXY protects documents</h2>
+      <ul>
+        <li>No server: documents are parsed in your browser and held only in memory. TAXXY uses no browser storage, cookies, analytics or third-party scripts.</li>
+        <li>A Content Security Policy only lets the page connect to Groq and Google Gemini, so a compromised page can't send data elsewhere.</li>
+        <li>Files are format-checked from their bytes; macros, scripts, encrypted files and oversized archives are rejected; formulas are never run.</li>
+        <li>Your own documents are only ever sent to Groq. Web searches send only a topic you confirm, after checks for document values and identifiers.</li>
+        <li>GitHub Pages can't set some security headers (for example frame-ancestors). TAXXY refuses to run inside another site's frame instead.</li>
+      </ul>
+      <p>TAXXY has not had an independent security audit.</p>
+    </main>
+  </body>
+</html>

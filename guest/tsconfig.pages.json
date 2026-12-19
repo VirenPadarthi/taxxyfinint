@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "noEmit": true,
+    "strict": true,
+    "noUnusedLocals": true,
+    "skipLibCheck": true,
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": []
+  },
+  "include": ["src/browser", "src/core"],
+  "exclude": ["src/core/app.ts", "src/core/session.ts", "src/core/cleanup.ts", "src/core/jobs.ts", "src/core/documents.ts", "src/core/chat.ts", "src/core/vault.ts", "src/core/quota.ts", "src/core/providers/index.ts", "src/core/providers/fixture.ts"]
+}
