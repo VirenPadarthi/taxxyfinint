@@ -993,7 +993,8 @@ function ExportPanel({ ws }: { ws: Engine.Workspace }) {
   ] as const;
   function download(format: (typeof formats)[number][0]) {
     const out = ws.exportReport(format);
-    const url = URL.createObjectURL(new Blob([out.body], { type: out.type }));
+    const part: BlobPart = typeof out.body === "string" ? out.body : new Uint8Array(out.body);
+    const url = URL.createObjectURL(new Blob([part], { type: out.type }));
     const a = document.createElement("a");
     a.href = url;
     a.download = out.name;
