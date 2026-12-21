@@ -28,12 +28,7 @@ jobs:
       - name: Bundled engine matches its source
         working-directory: guest
         run: npm install --no-save esbuild@0.28.2 && node scripts/build-engine.mjs --check
-      - name: Type-check (fail only on files touched by the TAXXY no-account work)
-        run: |
-          set +e
-          bunx tsc --noEmit -p . > tsc.txt 2>&1
-          echo "Total TypeScript errors in the app: $(grep -c 'error TS' tsc.txt)"
-          grep -E '^(src/routes/try\.tsx|src/routes/index\.tsx|src/routes/privacy\.tsx|src/routes/api/guest-ai\.ts|src/lib/guest-relay\.server\.ts|src/lib/taxxy-engine/)' tsc.txt && { echo "::error::TypeScript errors in TAXXY files (above)"; exit 1; }
-          echo "No TypeScript errors in TAXXY files."
+      - name: Type-check
+        run: bunx tsc --noEmit -p .
       - name: Build
         run: bun run build

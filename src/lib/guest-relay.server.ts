@@ -24,9 +24,9 @@ export const RELAY_DEFAULTS = {
 };
 
 export interface RelayEnv {
-  GROQ_API_KEY?: string;
+  GROQ_API_KEY?: string | undefined;
   /** Optional comma-separated extra origins, e.g. for local testing. */
-  GUEST_ALLOWED_ORIGINS?: string;
+  GUEST_ALLOWED_ORIGINS?: string | undefined;
 }
 
 // Best-effort limits kept in this server instance's memory (no database, no logs).
@@ -40,7 +40,7 @@ export function resetRelayLimitsForTests() {
 }
 
 function take(list: number[], now: number, windowMs: number, max: number): boolean {
-  while (list.length && list[0] <= now - windowMs) list.shift();
+  while (list.length && (list[0] ?? 0) <= now - windowMs) list.shift();
   if (list.length >= max) return false;
   list.push(now);
   return true;
@@ -79,43 +79,47 @@ function fail(status: number, code: string, message: string, headers: Record<str
 
 type Json = Record<string, unknown>;
 
-/** Copies only the fields the Pages app uses; everything else is dropped. */
+/** Copies only the fields the TAXXY app uses; everything else is dropped. */
 export function sanitizeBody(raw: unknown): { ok: true; body: Json } | { ok: false; message: string } {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { ok: false, message: "Request body must be a JSON object." };
   const b = raw as Json;
-  if (typeof b.model !== "string" || !RELAY_DEFAULTS.models.includes(b.model)) {
+  const model = b["model"];
+  if (typeof model !== "string" || !RELAY_DEFAULTS.models.includes(model)) {
     return { ok: false, message: "That model isn't available through TAXXY's shared connection." };
   }
-  const messages = b.messages;
+  const messages = b["messages"];
   if (!Array.isArray(messages) || messages.length === 0 || messages.length > RELAY_DEFAULTS.maxMessages) {
     return { ok: false, message: "Invalid messages." };
   }
-  for (const m of messages) {
+  const clean: { role: string; content: unknown }[] = [];
+  for (const m of messages as unknown[]) {
     if (!m || typeof m !== "object") return { ok: false, message: "Invalid messages." };
-    const role = (m as Json).role;
-    const content = (m as Json).content;
+    const role = (m as Json)["role"];
+    const content = (m as Json)["content"];
     if (role !== "system" && role !== "user" && role !== "assistant") return { ok: false, message: "Invalid message role." };
     if (typeof content !== "string" && !Array.isArray(content)) return { ok: false, message: "Invalid message content." };
     if (Array.isArray(content)) {
-      for (const part of content) {
-        const t = (part as Json)?.type;
-        if (t === "text" && typeof (part as Json).text === "string") continue;
-        const url = ((part as Json)?.image_url as Json | undefined)?.url;
+      for (const part of content as unknown[]) {
+        const p = (part && typeof part === "object" ? part : {}) as Json;
+        const t = p["type"];
+        if (t === "text" && typeof p["text"] === "string") continue;
+        const img = p["image_url"];
+        const url = img && typeof img === "object" ? (img as Json)["url"] : undefined;
         if (t === "image_url" && typeof url === "string" && /^data:image\/(png|jpeg|webp);base64,/.test(url)) continue;
         return { ok: false, message: "Only text and inline PNG, JPEG or WebP images are accepted." };
       }
     }
+    clean.push({ role, content });
   }
-  const out: Json = {
-    model: b.model,
-    messages: messages.map((m: Json) => ({ role: m.role, content: m.content })),
-  };
-  if (b.stream === true) out.stream = true;
-  const rf = b.response_format as Json | undefined;
-  if (rf && rf.type === "json_object") out.response_format = { type: "json_object" };
-  if (typeof b.temperature === "number" && Number.isFinite(b.temperature)) out.temperature = Math.min(1, Math.max(0, b.temperature));
-  const max = typeof b.max_completion_tokens === "number" ? b.max_completion_tokens : RELAY_DEFAULTS.maxCompletionTokens;
-  out.max_completion_tokens = Math.min(RELAY_DEFAULTS.maxCompletionTokens, Math.max(1, Math.floor(max)));
+  const out: Json = { model, messages: clean };
+  if (b["stream"] === true) out["stream"] = true;
+  const rf = b["response_format"];
+  if (rf && typeof rf === "object" && (rf as Json)["type"] === "json_object") out["response_format"] = { type: "json_object" };
+  const temperature = b["temperature"];
+  if (typeof temperature === "number" && Number.isFinite(temperature)) out["temperature"] = Math.min(1, Math.max(0, temperature));
+  const requested = b["max_completion_tokens"];
+  const max = typeof requested === "number" && Number.isFinite(requested) ? requested : RELAY_DEFAULTS.maxCompletionTokens;
+  out["max_completion_tokens"] = Math.min(RELAY_DEFAULTS.maxCompletionTokens, Math.max(1, Math.floor(max)));
   return { ok: true, body: out };
 }
 
@@ -149,7 +153,7 @@ function visitorKey(request: Request): string {
   return (
     request.headers.get("cf-connecting-ip") ||
     request.headers.get("x-real-ip") ||
-    (request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim() ||
+    (request.headers.get("x-forwarded-for") ?? "").split(",")[0]?.trim() ||
     "unknown"
   );
 }
