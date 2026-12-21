@@ -22,7 +22,7 @@ import { cleanText, normalizeForMatch } from "../core/util.ts";
 import { groqProvider, DEFAULT_GROQ_MODELS, type GroqModels } from "./groq.ts";
 import { localError } from "./errors.ts";
 
-export const LIMITS = { documents: 5, chat: 30, searches: 10, maxFileBytes: 10 * 1024 * 1024, timeoutMs: 120_000 };
+export const LIMITS = { documents: 5, chat: 30, searches: 20, maxFileBytes: 10 * 1024 * 1024, timeoutMs: 120_000 };
 const MAX_SEGMENTS = 150;
 const MAX_SOURCE_CHARS = 400_000;
 const CONTEXT_CHARS = 60_000;
@@ -71,7 +71,7 @@ export interface ChatMsg {
 }
 export interface WebSearch {
   topic: string;
-  kind: "web" | "news";
+  kind: "web" | "news" | "ask";
   provider: string;
   results: WebResult[];
   summary: string;
@@ -89,6 +89,8 @@ export class Workspace {
   chat: ChatMsg[] = [];
   searches: WebSearch[] = [];
   keys = { gemini: "", groq: "" };
+  /** TAXXY's Groq relay (holds a key server-side). Empty when not configured. A personal Groq key always takes precedence. */
+  relayUrl = "";
   models: { gemini: string; groq: GroqModels } = { gemini: "gemini-3.6-flash", groq: { ...DEFAULT_GROQ_MODELS } };
   private deps: EngineDeps;
   private listeners = new Set<() => void>();
@@ -185,11 +187,23 @@ export class Workspace {
     void this.analyze(d);
   }
 
+  /** How Groq is reached: the visitor's own key, TAXXY's relay, or not at all. */
+  groqVia(): "key" | "relay" | "" {
+    return this.keys.groq ? "key" : this.relayUrl ? "relay" : "";
+  }
+  /** Error/label id for Groq calls: "relay" when going through TAXXY's shared connection. */
+  groqLabel(): "groq" | "relay" {
+    return this.groqVia() === "relay" ? "relay" : "groq";
+  }
+  private groq() {
+    return groqProvider(this.keys.groq, this.models.groq, this.deps.fetch, this.relayUrl || undefined);
+  }
+
   /** Provider for one document, or null for the precomputed sample result. Never routes uploads to Gemini. */
   private providerForDoc(doc: DocState): DocumentProvider | null {
     if (doc.origin === "upload") {
-      if (!this.keys.groq) throw localError("needs_groq_key");
-      return groqProvider(this.keys.groq, this.models.groq, this.deps.fetch);
+      if (!this.groqVia()) throw localError("needs_groq_key");
+      return this.groq();
     }
     if (this.keys.gemini) return geminiProvider(this.keys.gemini, this.models.gemini, this.deps.fetch);
     if (this.keys.groq) return groqProvider(this.keys.groq, this.models.groq, this.deps.fetch);
@@ -260,7 +274,8 @@ export class Workspace {
   }
 
   providerOf(doc: DocState): string {
-    return doc.origin === "upload" ? "groq" : this.keys.gemini ? "gemini" : this.keys.groq ? "groq" : "";
+    const g = this.groqVia() === "relay" ? "relay" : "groq";
+    return doc.origin === "upload" ? g : this.keys.gemini ? "gemini" : this.keys.groq ? "groq" : "";
   }
 
   source(ref: string): (Source & { document_name: string }) | null {
@@ -275,17 +290,18 @@ export class Workspace {
 
   private chatProvider(): DocumentProvider | null {
     if (this.hasUploads()) {
-      if (!this.keys.groq) throw localError("needs_groq_key");
-      return groqProvider(this.keys.groq, this.models.groq, this.deps.fetch);
+      if (!this.groqVia()) throw localError("needs_groq_key");
+      return this.groq();
     }
     if (this.keys.gemini) return geminiProvider(this.keys.gemini, this.models.gemini, this.deps.fetch);
-    if (this.keys.groq) return groqProvider(this.keys.groq, this.models.groq, this.deps.fetch);
+    if (this.groqVia()) return this.groq();
     return null;
   }
 
   chatProviderId(): string {
     try {
-      return this.chatProvider()?.id ?? "";
+      const id = this.chatProvider()?.id ?? "";
+      return id === "groq" && this.groqVia() === "relay" ? "relay" : id;
     } catch {
       return "groq";
     }
@@ -364,9 +380,13 @@ export class Workspace {
 
   // ------------------------------------------------------------ web search
 
-  screenTopic(topic: string): string[] {
+  /** Reasons not to send this text to web search. General questions may mention amounts; identifiers and document values never go out. */
+  screenTopic(topic: string, kind: "web" | "news" | "ask" = "web"): string[] {
     const reasons: string[] = [];
-    for (const [re, what] of IDENTIFIER_PATTERNS) if (re.test(topic)) reasons.push(`It contains ${what}.`);
+    for (const [re, what] of IDENTIFIER_PATTERNS) {
+      if (kind === "ask" && what === "a money amount") continue;
+      if (re.test(topic)) reasons.push(`It contains ${what}.`);
+    }
     const t = normalizeForMatch(topic);
     const candidates = [
       ...this.docs.flatMap((d) => d.fields.filter((f) => f.origin === "document").map((f) => f.value)),
@@ -383,14 +403,17 @@ export class Workspace {
     return reasons;
   }
 
-  async search(topicRaw: string, kind: "web" | "news"): Promise<{ blocked: true; reasons: string[] } | ({ blocked: false } & WebSearch)> {
-    const topic = cleanText(topicRaw, 200).replace(/\s+/g, " ").trim();
-    if (topic.length < 3 || topic.length > 120) throw new HttpError(400, "bad_topic", "Use a topic between 3 and 120 characters.");
-    const reasons = this.screenTopic(topic);
+  async search(topicRaw: string, kind: "web" | "news" | "ask"): Promise<{ blocked: true; reasons: string[] } | ({ blocked: false } & WebSearch)> {
+    const max = kind === "ask" ? 300 : 120;
+    const topic = cleanText(topicRaw, max + 80).replace(/\s+/g, " ").trim();
+    if (topic.length < 3 || topic.length > max) {
+      throw new HttpError(400, "bad_topic", kind === "ask" ? `Use a question between 3 and ${max} characters.` : `Use a topic between 3 and ${max} characters.`);
+    }
+    const reasons = this.screenTopic(topic, kind);
     if (reasons.length) return { blocked: true, reasons };
-    if (!this.keys.groq) throw localError("needs_groq_for_search");
+    if (!this.groqVia()) throw localError("needs_groq_for_search");
     if (this.searches.length >= LIMITS.searches) throw new HttpError(429, "quota_exceeded", `This session has reached its limit of ${LIMITS.searches} searches.`);
-    const p = groqProvider(this.keys.groq, this.models.groq, this.deps.fetch);
+    const p = this.groq();
     const ac = this.controller();
     try {
       const out = (await p.search({ topic, kind, signal: ac.signal })) as { results: WebResult[]; summary?: string };
@@ -407,7 +430,7 @@ export class Workspace {
           }
         })
         .filter((r): r is WebResult => r !== null);
-      const s: WebSearch = { topic, kind, provider: "Groq web search", results, summary: cleanText(out.summary ?? "", 1200), retrievedAt: this.deps.now() };
+      const s: WebSearch = { topic, kind, provider: "Groq web search", results, summary: cleanText(out.summary ?? "", kind === "ask" ? 4000 : 1500), retrievedAt: this.deps.now() };
       this.searches.push(s);
       this.emit();
       return { blocked: false, ...s };

@@ -4,3 +4,10 @@
 .err .actions { margin-top: 8px; }
 dialog.wide { max-width: 640px; }
 dialog .stack > label { margin-top: 10px; }
+
+/* Ask anything */
+.sample-btn.ask-btn { border-color: var(--accent); }
+.sample-btn.ask-btn.current { background: var(--info-bg); }
+.search-result.answer { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; background: var(--card); }
+.search-result.answer h3 { margin: 0; }
+.search-result details summary { cursor: pointer; font-weight: 600; }

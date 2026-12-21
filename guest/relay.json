@@ -1,0 +1,4 @@
+{
+  "_comment": "Address of the Groq relay route in the Lovable app, e.g. https://<your-app>.lovable.app/api/guest-ai. Leave empty to require visitors' own keys.",
+  "url": ""
+}

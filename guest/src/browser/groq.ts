@@ -1,6 +1,7 @@
-// Groq adapter (OpenAI-compatible chat completions), called directly from the
-// visitor's browser with the visitor's own free key. Used for every uploaded
-// document because Groq's terms say it doesn't train on API inputs.
+// Groq adapter (OpenAI-compatible chat completions). Called either directly from
+// the visitor's browser with their own free key, or (no key) through TAXXY's
+// relay, which holds a key server-side and forwards to the same Groq endpoint.
+// Used for every uploaded document because Groq's terms say it doesn't train on API inputs.
 
 import { ANALYSIS_JSON_SCHEMA, ANALYSIS_SYSTEM, analysisUserText } from "../core/providers/prompts.ts";
 import {
@@ -45,13 +46,16 @@ interface ChatCompletion {
 
 const JSON_ONLY = `\n\nReply with ONE JSON object only (no markdown fences), matching this JSON Schema:\n${JSON.stringify(ANALYSIS_JSON_SCHEMA)}`;
 
-export function groqProvider(apiKey: string, models: GroqModels, fetchImpl: typeof fetch): DocumentProvider & SearchProviderImpl {
+/** With an apiKey: calls Groq directly. Without one: calls `endpoint` (the TAXXY relay) with no credentials. */
+export function groqProvider(apiKey: string, models: GroqModels, fetchImpl: typeof fetch, endpoint = URL_CHAT): DocumentProvider & SearchProviderImpl {
   const post = async (body: unknown, signal: AbortSignal) => {
     let res: Response;
     try {
-      res = await fetchImpl(URL_CHAT, {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+      res = await fetchImpl(apiKey ? URL_CHAT : endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
+        headers,
         body: JSON.stringify(body),
         signal,
         credentials: "omit",
@@ -135,9 +139,11 @@ export function groqProvider(apiKey: string, models: GroqModels, fetchImpl: type
             {
               role: "user",
               content:
-                kind === "news"
-                  ? `Find news from the past two weeks about: ${topic}. Summarise the main developments in 3 short bullet points and cite sources.`
-                  : `Search the web for: ${topic}. Summarise the key facts in 3 short bullet points and cite sources.`,
+                kind === "ask"
+                  ? `Today is ${new Date().toISOString().slice(0, 10)}. Answer this question clearly and concisely for a general audience. Search the web for anything current (news, prices, recent events) and cite sources as markdown links. If it asks for tax, legal or investment advice, give general information and say it isn't professional advice.\n\nQuestion: ${topic}`
+                  : kind === "news"
+                    ? `Today is ${new Date().toISOString().slice(0, 10)}. Find news from the past two weeks about: ${topic}. Summarise the main developments in 3 to 5 short bullet points and cite sources.`
+                    : `Search the web for: ${topic}. Summarise the key facts in 3 short bullet points and cite sources.`,
             },
           ],
           temperature: 0.2,
@@ -162,7 +168,7 @@ export function groqProvider(apiKey: string, models: GroqModels, fetchImpl: type
           results.push({ title: m[1], url: m[2], snippet: "", date: null, source: "" });
         }
       }
-      const summary = (msg?.content ?? "").replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, "$1").slice(0, 1200);
+      const summary = (msg?.content ?? "").replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, "$1").slice(0, kind === "ask" ? 4000 : 1500);
       return { results: results.slice(0, 8), usage: { ...usage(body), requests: 1 }, summary } as { results: WebResult[]; usage: { inTokens: number; outTokens: number; requests: number }; summary: string };
     },
   };

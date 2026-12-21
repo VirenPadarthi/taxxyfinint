@@ -24,6 +24,7 @@ import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedUploadRouteImport } from './routes/_authenticated/upload'
 import { Route as AuthenticatedWorkspacesRouteImport } from './routes/_authenticated/workspaces'
 import { Route as ApiChatRouteImport } from './routes/api/chat'
+import { Route as ApiGuestAiRouteImport } from './routes/api/guest-ai'
 import { Route as AuthenticatedAssistantIndexRouteImport } from './routes/_authenticated/assistant/index'
 import { Route as AuthenticatedAssistantThreadIdRouteImport } from './routes/_authenticated/assistant/$threadId'
 import { Route as AuthenticatedDocumentsIndexRouteImport } from './routes/_authenticated/documents/index'
@@ -103,6 +104,11 @@ const ApiChatRoute = ApiChatRouteImport.update({
   path: '/api/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiGuestAiRoute = ApiGuestAiRouteImport.update({
+  id: '/api/guest-ai',
+  path: '/api/guest-ai',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedAssistantIndexRoute =
   AuthenticatedAssistantIndexRouteImport.update({
     id: '/assistant/',
@@ -143,6 +149,7 @@ export interface FileRoutesByFullPath {
   '/upload': typeof AuthenticatedUploadRoute
   '/workspaces': typeof AuthenticatedWorkspacesRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/guest-ai': typeof ApiGuestAiRoute
   '/assistant/$threadId': typeof AuthenticatedAssistantThreadIdRoute
   '/documents/$documentId': typeof AuthenticatedDocumentsDocumentIdRoute
   '/assistant/': typeof AuthenticatedAssistantIndexRoute
@@ -163,6 +170,7 @@ export interface FileRoutesByTo {
   '/upload': typeof AuthenticatedUploadRoute
   '/workspaces': typeof AuthenticatedWorkspacesRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/guest-ai': typeof ApiGuestAiRoute
   '/assistant/$threadId': typeof AuthenticatedAssistantThreadIdRoute
   '/documents/$documentId': typeof AuthenticatedDocumentsDocumentIdRoute
   '/assistant': typeof AuthenticatedAssistantIndexRoute
@@ -185,6 +193,7 @@ export interface FileRoutesById {
   '/_authenticated/upload': typeof AuthenticatedUploadRoute
   '/_authenticated/workspaces': typeof AuthenticatedWorkspacesRoute
   '/api/chat': typeof ApiChatRoute
+  '/api/guest-ai': typeof ApiGuestAiRoute
   '/_authenticated/assistant/$threadId': typeof AuthenticatedAssistantThreadIdRoute
   '/_authenticated/documents/$documentId': typeof AuthenticatedDocumentsDocumentIdRoute
   '/_authenticated/assistant/': typeof AuthenticatedAssistantIndexRoute
@@ -207,6 +216,7 @@ export interface FileRouteTypes {
     | '/upload'
     | '/workspaces'
     | '/api/chat'
+    | '/api/guest-ai'
     | '/assistant/$threadId'
     | '/documents/$documentId'
     | '/assistant/'
@@ -227,6 +237,7 @@ export interface FileRouteTypes {
     | '/upload'
     | '/workspaces'
     | '/api/chat'
+    | '/api/guest-ai'
     | '/assistant/$threadId'
     | '/documents/$documentId'
     | '/assistant'
@@ -248,6 +259,7 @@ export interface FileRouteTypes {
     | '/_authenticated/upload'
     | '/_authenticated/workspaces'
     | '/api/chat'
+    | '/api/guest-ai'
     | '/_authenticated/assistant/$threadId'
     | '/_authenticated/documents/$documentId'
     | '/_authenticated/assistant/'
@@ -261,6 +273,7 @@ export interface RootRouteChildren {
   PrivacyRoute: typeof PrivacyRoute
   TermsRoute: typeof TermsRoute
   ApiChatRoute: typeof ApiChatRoute
+  ApiGuestAiRoute: typeof ApiGuestAiRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -370,6 +383,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiChatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/guest-ai': {
+      id: '/api/guest-ai'
+      path: '/api/guest-ai'
+      fullPath: '/api/guest-ai'
+      preLoaderRoute: typeof ApiGuestAiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/assistant/': {
       id: '/_authenticated/assistant/'
       path: '/assistant'
@@ -443,6 +463,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacyRoute: PrivacyRoute,
   TermsRoute: TermsRoute,
   ApiChatRoute: ApiChatRoute,
+  ApiGuestAiRoute: ApiGuestAiRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
