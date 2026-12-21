@@ -29,7 +29,7 @@ jobs:
         with:
           node-version: 22
       - name: Install test cross-check tools (pdftotext, openpyxl)
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils && python3 -m pip install --quiet openpyxl
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils python3-openpyxl
       - name: Install build tools (no runtime dependencies)
         run: npm install --no-save --no-audit --no-fund esbuild@0.25 typescript@5.9 @types/node@22
       - name: Type-check
