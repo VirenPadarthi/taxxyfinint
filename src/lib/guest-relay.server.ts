@@ -161,8 +161,16 @@ export async function handleGuestRelay(
   now: () => number = Date.now,
 ): Promise<Response> {
   const origin = request.headers.get("origin");
-  const cors = corsHeaders(origin, env);
-  const originOk = !!origin && allowedOrigins(env).includes(origin);
+  let self = "";
+  try {
+    self = new URL(request.url).origin;
+  } catch {
+    /* leave empty */
+  }
+  // The TAXXY site itself (same origin as this route, e.g. taxxyfinint.lovable.app or a custom
+  // domain) is always allowed; other sites only if listed.
+  const originOk = !!origin && (origin === self || allowedOrigins(env).includes(origin));
+  const cors = originOk && origin !== self ? corsHeaders(origin, env) : corsHeaders(null, env);
 
   if (request.method === "OPTIONS") {
     return new Response(null, { status: originOk ? 204 : 403, headers: cors });

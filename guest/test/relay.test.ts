@@ -87,3 +87,19 @@ test("caps body size and per-visitor rate", async () => {
   // A different visitor is unaffected.
   assert.equal((await handleGuestRelay(req(good, { ip: "8.8.8.8" }), { GROQ_API_KEY: KEY }, upstream().f)).status, 200);
 });
+
+test("the TAXXY site itself (same origin as the relay) is always allowed", async () => {
+  resetRelayLimitsForTests();
+  const u = upstream();
+  const r = new Request("https://taxxyfinint.lovable.app/api/guest-ai", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", origin: "https://taxxyfinint.lovable.app" },
+    body: JSON.stringify(good),
+  });
+  const res = await handleGuestRelay(r, { GROQ_API_KEY: KEY }, u.f);
+  assert.equal(res.status, 200);
+  assert.equal(u.calls.length, 1);
+  // A look-alike origin is not.
+  const fake = new Request("https://taxxyfinint.lovable.app/api/guest-ai", { method: "POST", headers: { origin: "https://taxxyfinint-lovable.app.evil.example" }, body: JSON.stringify(good) });
+  assert.equal((await handleGuestRelay(fake, { GROQ_API_KEY: KEY }, u.f)).status, 403);
+});
