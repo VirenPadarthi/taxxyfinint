@@ -19,7 +19,8 @@
       <h2>How TAXXY protects documents</h2>
       <ul>
         <li>No server: documents are parsed in your browser and held only in memory. TAXXY uses no browser storage, cookies, analytics or third-party scripts.</li>
-        <li>A Content Security Policy only lets the page connect to Groq and Google Gemini, so a compromised page can't send data elsewhere.</li>
+        <li>A Content Security Policy only lets the page connect to TAXXY's relay, Groq and Google Gemini, so a compromised page can't send data elsewhere.</li>
+        <li>TAXXY's relay holds the operator's Groq key on the server, so the key never reaches browsers. It only accepts requests from the TAXXY website, only for TAXXY's standard models, with size, token and per-visitor rate limits, and its code doesn't store or log request content. Your own key, if you add one, bypasses the relay.</li>
         <li>Files are format-checked from their bytes; macros, scripts, encrypted files and oversized archives are rejected; formulas are never run.</li>
         <li>Your own documents are only ever sent to Groq. Web searches send only a topic you confirm, after checks for document values and identifiers.</li>
         <li>GitHub Pages can't set some security headers (for example frame-ancestors). TAXXY refuses to run inside another site's frame instead.</li>

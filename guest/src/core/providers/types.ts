@@ -51,7 +51,7 @@ export interface WebResult {
 export interface SearchProviderImpl {
   id: string; // "perplexity" | "gemini" | "openai" | "fixture"
   label: string;
-  search(input: { topic: string; kind: "web" | "news"; signal: AbortSignal }): Promise<{ results: WebResult[]; usage: Usage }>;
+  search(input: { topic: string; kind: "web" | "news" | "ask"; signal: AbortSignal }): Promise<{ results: WebResult[]; usage: Usage }>;
 }
 
 /** Provider failure classification. `retryable` drives the job back-off; `uncertain` means the provider may have processed the request. */

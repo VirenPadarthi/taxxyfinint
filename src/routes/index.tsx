@@ -86,15 +86,20 @@ function Landing() {
           className="rise mt-12 flex flex-wrap items-center gap-3"
           style={{ animationDelay: "320ms" }}
         >
-          <Link to={signedIn ? "/upload" : "/auth"}>
+          <Link to={signedIn ? "/upload" : "/try"}>
             <Button size="lg">Upload Document</Button>
           </Link>
-          <Link to={signedIn ? "/dashboard" : "/auth"}>
+          <Link to={signedIn ? "/dashboard" : "/try"}>
             <Button size="lg" variant="quiet">
-              Explore Demo
+              {signedIn ? "Open workspace" : "Try it free — no account"}
             </Button>
           </Link>
         </div>
+        {signedIn ? null : (
+          <p className="rise mt-4 text-[0.8125rem] text-muted-foreground" style={{ animationDelay: "360ms" }}>
+            Try it without signing up. Your session is private and deleted when you're done.
+          </p>
+        )}
 
         <dl
           className="rise mt-24 grid max-w-2xl grid-cols-1 gap-x-12 gap-y-8 border-t border-border/60 pt-10 sm:grid-cols-3"

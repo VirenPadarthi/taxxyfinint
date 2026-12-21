@@ -23,7 +23,18 @@ export function newRef(): string {
   return Array.from(b, (x) => x.toString(36).padStart(2, "0")).join("").slice(0, 6).toUpperCase();
 }
 
-const P = (provider: string) => (provider === "groq" ? "Groq" : provider === "gemini" ? "Google Gemini" : "the AI service");
+const P = (provider: string) => (provider === "groq" ? "Groq" : provider === "relay" ? "TAXXY's shared AI connection" : provider === "gemini" ? "Google Gemini" : "the AI service");
+
+/** Wording for failures of TAXXY's shared connection, where the visitor has no key to fix. */
+const RELAY: Record<string, Omit<FriendlyError, "code" | "ref" | "retryable">> = {
+  provider_auth: { title: "The shared AI connection isn't working", message: "TAXXY's shared connection to Groq isn't available right now. This isn't anything you did.", hint: "Try again later, or add your own free Groq key in Settings to keep going." },
+  provider_unavailable: { title: "The shared AI connection is unavailable", message: "TAXXY's shared connection couldn't complete the request.", hint: "Try again in a moment, or add your own free Groq key in Settings." },
+  provider_rate_limited: { title: "TAXXY is busy right now", message: "The free shared AI connection has hit its limit for the moment, because everyone using TAXXY shares it.", hint: "Wait a minute or two and press Retry, or add your own free Groq key in Settings for your own limit." },
+  provider_network: { title: "Couldn't reach TAXXY's AI connection", message: "Your browser couldn't connect to TAXXY's shared AI connection. You may be offline, or a network filter blocked it.", hint: "Check your connection and try again." },
+  provider_too_large: { title: "Too large for the shared connection", message: "This request is bigger than TAXXY's shared connection accepts (about 4 MB for photos).", hint: "Use a smaller photo or a shorter document, or add your own Groq key in Settings." },
+  provider_rejected: { title: "The request wasn't accepted", message: "TAXXY's shared connection only accepts its standard models and requests.", hint: "If you changed a model in Settings, set it back, or add your own Groq key to use other models." },
+  provider_model_unavailable: { title: "Model not available", message: "That model isn't available through TAXXY's shared connection.", hint: "Reset the models in Settings, or add your own Groq key." },
+};
 
 const PROVIDER: Record<string, (p: string) => Omit<FriendlyError, "code" | "ref" | "retryable">> = {
   provider_auth: (p) => ({ title: `${P(p)} rejected the API key`, message: `The key you entered for ${P(p)} wasn't accepted.`, hint: "Check the key in Settings (no spaces), or create a new free key." }),
@@ -60,7 +71,7 @@ const LOCAL: Record<string, Omit<FriendlyError, "code" | "ref" | "retryable">> =
 export function toFriendly(e: unknown, provider = ""): FriendlyError {
   const ref = newRef();
   if (e instanceof ProviderError) {
-    const f = (PROVIDER[e.code] ?? PROVIDER.provider_rejected)(provider);
+    const f = (provider === "relay" && RELAY[e.code]) || (PROVIDER[e.code] ?? PROVIDER.provider_rejected)(provider);
     return { code: e.code, ref, retryable: e.retryable || e.code === "provider_auth", detail: e.detail, ...f };
   }
   if (e instanceof HttpError) {

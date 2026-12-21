@@ -1,0 +1,34 @@
+# Type-checks and builds the Lovable app, and checks the bundled TAXXY engine is up to date.
+# Lovable builds the app itself; this only catches mistakes before they reach main.
+name: App check
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+    paths: ["src/**", "guest/src/**", "package.json", "bun.lock", ".github/workflows/app-check.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install app dependencies
+        run: bun install --frozen-lockfile
+      - name: Bundled engine matches its source
+        working-directory: guest
+        run: npm install --no-save esbuild@0.28.2 && node scripts/build-engine.mjs --check
+      - name: Type-check
+        run: bunx tsc --noEmit -p .
+      - name: Build
+        run: bun run build
