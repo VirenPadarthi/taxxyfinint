@@ -146,7 +146,10 @@ dialog::backdrop { background: rgba(20, 24, 30, 0.45); }
   .card { box-shadow: none; border: none; }
 }
 .workspace > * { min-width: 0; }
-.doclist button, .sample-btn, td, .web-results a { overflow-wrap: anywhere; }
+.doclist button, .sample-btn, .web-results a { overflow-wrap: anywhere; }
+/* Break long words only when they can't fit, and never split a money value. */
+table.fields td { overflow-wrap: break-word; }
+table.fields td.value { white-space: nowrap; }
 @media (max-width: 480px) {
   .tabs button { padding: 8px 7px; font-size: 0.9rem; }
   main { padding: 12px; }
