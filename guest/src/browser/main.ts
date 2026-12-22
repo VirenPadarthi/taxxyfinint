@@ -5,7 +5,6 @@ import { SUPPORTED_SUMMARY } from "../core/files.ts";
 import { Workspace, LIMITS, type DocState, type ChatMsg, type WebSearch } from "./engine.ts";
 import { toFriendly, type FriendlyError } from "./errors.ts";
 import { HttpError } from "../core/types.ts";
-import { RELAY_URL } from "./relay-config.ts";
 
 const IDLE_MS = 15 * 60_000;
 const MAX_MS = 60 * 60_000;
@@ -110,7 +109,6 @@ window.addEventListener("offline", () => {
 // ------------------------------------------------------------------ session lifecycle (memory only)
 function start() {
   ws = new Workspace({ fetch: (i, init) => fetch(i, init), samples, now: Date.now });
-  ws.relayUrl = RELAY_URL;
   ws.onChange(() => {
     renderSide();
     if (tab === "breakdown") renderDetail();
@@ -211,9 +209,7 @@ function openSettings() {
     h(
       "p",
       { class: "notice" },
-      RELAY_URL
-        ? "Keys are optional. Without one, TAXXY uses its free shared connection to Groq. With your own free key, requests go straight from your browser to Groq under your own limits. Keys stay only in this tab's memory and are sent only to their own provider."
-        : "Keys are optional, free to create, and stay only in this tab's memory. Each key is sent only to its own provider, directly from your browser. TAXXY has no server.",
+      "Keys are optional, free to create, and stay only in this tab's memory. Each key is sent only to its own provider, directly from your browser. TAXXY has no server."
     ),
     h(
       "div",
@@ -292,9 +288,7 @@ function renderLanding() {
       h(
         "p",
         { class: "lead" },
-        RELAY_URL
-          ? "TAXXY breaks a document into its figures, shows exactly where each one came from, and answers questions with citations. You can also just ask a question, like the latest news on a company. No sign-up and no API key needed."
-          : "TAXXY breaks a document into its figures, shows exactly where each one came from, and answers questions with citations. It has no server: your files never leave this tab except to the AI service you choose.",
+        "TAXXY breaks a document into its figures, shows exactly where each one came from, and answers questions with citations. It has no server: your files never leave this tab except to the AI service you choose."
       ),
     ),
     h(
@@ -307,28 +301,16 @@ function renderLanding() {
         h(
           "ul",
           { class: "tight" },
-          ...(RELAY_URL
-            ? [
-                h("li", {}, "No account and no API key needed. Everything you add stays in this tab's memory. Nothing is saved to browser storage or to a TAXXY database."),
-                h("li", {}, "The session ends when you click End session, close or reload the tab, leave the page, after 15 minutes of inactivity, or after 60 minutes. You can't reopen it."),
-                h(
-                  "li",
-                  {},
-                  "When you analyse a document or ask a question, its text (or the image, for photos) passes through TAXXY's relay to Groq, the AI service, under Groq's terms. The relay holds TAXXY's API key; it doesn't store or log what you send. Your documents are never sent to Gemini.",
-                ),
-                h("li", {}, "General questions may be searched on the web by Groq. TAXXY blocks questions that contain account numbers, emails or values copied from your documents."),
-                h("li", {}, "The shared connection is free and has limits. If it's busy, wait a minute or add your own free Groq key in Settings; then requests go straight from your browser to Groq."),
-              ]
-            : [
+
                 h("li", {}, "No account. Everything you add stays in this tab's memory. Nothing is saved to browser storage or to any TAXXY server (there isn't one)."),
                 h("li", {}, "The session ends when you click End session, close or reload the tab, leave the page, after 15 minutes of inactivity, or after 60 minutes. You can't reopen it."),
                 h("li", {}, "Without an API key you can explore four invented sample documents with labelled precomputed results."),
                 h("li", {}, "To analyse your own document, add a free Groq key in Settings. Your document's text (or the image, for photos) is then sent from your browser to Groq under your key and Groq's terms. Your documents are never sent to Gemini."),
-              ]),
+
           h("li", {}, "Files you download stay on your device."),
         ),
         h("label", { class: "check" }, ack, h("span", {}, "I understand how this session works and what is sent where.")),
-        h("div", { class: "actions" }, btn, h("button", { type: "button", onclick: () => openSettings() }, RELAY_URL ? "Settings (optional keys)" : "Settings (API keys)")),
+        h("div", { class: "actions" }, btn, h("button", { type: "button", onclick: () => openSettings() }, "Settings (API keys)")),
       ),
       h(
         "section",
@@ -383,9 +365,9 @@ function keyStatus(): HTMLElement {
   return h(
     "p",
     { class: "small" },
-    h("span", { class: `badge ${k.groq || ws!.relayUrl ? "b-doc" : "b-warn"}` }, k.groq ? "Your Groq key" : ws!.relayUrl ? "Shared AI on" : "No Groq key"),
+    h("span", { class: `badge ${k.groq ? "b-doc" : "b-warn"}` }, k.groq ? "Groq key set" : "No Groq key"),
     " ",
-    k.gemini ? h("span", { class: "badge b-doc" }, "Gemini key set") : ws!.relayUrl ? null : h("span", { class: "badge b-pre" }, "No Gemini key"),
+    h("span", { class: `badge ${k.gemini ? "b-doc" : "b-pre"}` }, k.gemini ? "Gemini key set" : "No Gemini key"),
     " ",
     h("button", { type: "button", class: "link", onclick: () => openSettings() }, "Settings"),
   );
@@ -439,7 +421,7 @@ function renderSide() {
       h(
         "p",
         { class: "small" },
-        w.keys.groq ? "Analysed by Groq with your key." : w.relayUrl ? "Analysed by Groq through TAXXY's shared connection. No key needed." : "Needs a free Groq key (Settings). Without one the file is checked but not analysed.",
+        w.keys.groq ? "Analysed by Groq with your key." : "Needs a free Groq key (Settings). Without one the file is checked but not analysed.",
       ),
     );
     const upload = async (file: File) => {
@@ -555,7 +537,7 @@ function renderDetail() {
 
 const ORIGIN_BADGE: Record<string, [string, string]> = { document: ["From document", "b-doc"], calculated: ["Calculated", "b-calc"], interpretation: ["Interpretation", "b-interp"] };
 const WARN_V = new Set(["quote_not_found", "value_not_in_quote", "no_source", "recompute_mismatch", "not_recomputable"]);
-const PROVIDER_NAME: Record<string, string> = { groq: "Groq", relay: "Groq", gemini: "Google Gemini" };
+const PROVIDER_NAME: Record<string, string> = { groq: "Groq", gemini: "Google Gemini" };
 
 function renderBreakdown(panel: HTMLElement, d: DocState) {
   const w = ws!;
@@ -575,7 +557,7 @@ function renderBreakdown(panel: HTMLElement, d: DocState) {
         : h(
             "p",
             { class: "notice" },
-            `Live analysis by ${PROVIDER_NAME[d.provider ?? ""] ?? d.provider} (${d.model}) ${d.provider === "groq" && !w.keys.groq ? "through TAXXY's shared connection" : "using your key"}. TAXXY re-checked each quote and calculation.`,
+            `Live analysis by ${PROVIDER_NAME[d.provider ?? ""] ?? d.provider} (${d.model}) using your key. TAXXY re-checked each quote and calculation.`,
           ),
       d.summary ? h("p", {}, d.summary) : null,
       d.textSource === "model_transcription" ? h("p", { class: "notice warn small" }, "This file had no text layer, so its text comes from the AI's transcription. Matches against it are not independent checks.") : null,
@@ -671,12 +653,13 @@ function openSource(ref: string, highlight: string, opener: HTMLElement) {
 function md(text: string): HTMLElement {
   const wrap = h("div", {});
   const inline = (s: string, into: HTMLElement) => {
-    const re = /\*\*([^*]+)\*\*|\[([A-Z]\d{1,4})\]/g;
+    const re = /\*\*([^*]+)\*\*|\[([A-Z]\d{1,4})\]|\*([^*\s][^*]*)\*/g;
     let last = 0;
     let m: RegExpExecArray | null;
     while ((m = re.exec(s))) {
       into.append(s.slice(last, m.index));
       if (m[1]) into.append(h("strong", {}, m[1]));
+      else if (m[3]) into.append(h("em", {}, m[3]));
       else if (ws?.source(m[2])) {
         const ref = m[2];
         into.append(h("button", { type: "button", class: "cite", "aria-label": `Open source ${ref}`, onclick: (e: Event) => openSource(ref, "", e.currentTarget as HTMLElement) }, ref));
@@ -685,8 +668,53 @@ function md(text: string): HTMLElement {
     }
     into.append(s.slice(last));
   };
-  for (const block of text.split(/\n{2,}/)) {
-    const lines = block.split("\n");
+  for (const block of text.replace(/【[^】]*】/g, "").split(/\n{2,}/)) {
+    const lines = block.split("\n").filter((l) => l.trim() !== "");
+    if (!lines.length) continue;
+    // Markdown table: rows starting with "|" (the "|---|" separator row is skipped).
+    const tableAt = lines.findIndex((l) => l.trim().startsWith("|"));
+    if (tableAt >= 0 && lines.slice(tableAt).every((l) => l.trim().startsWith("|"))) {
+      if (tableAt > 0) {
+        const p = h("p", {});
+        lines.slice(0, tableAt).forEach((l, i) => {
+          if (i) p.append(h("br", {}));
+          inline(l.replace(/^#+\s*/, ""), p);
+        });
+        wrap.append(p);
+      }
+      const rows = lines
+        .slice(tableAt)
+        .filter((l) => !/^\s*\|[\s:|-]+\|?\s*$/.test(l))
+        .map((l) => {
+          const cells = l.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+          while (cells.length > 1 && cells[cells.length - 1] === "") cells.pop();
+          return cells;
+        });
+      const [head, ...body] = rows;
+      const table = h("table", { class: "fields md-table" });
+      if (head) {
+        const tr = h("tr", {});
+        for (const c of head) {
+          const th = h("th", {});
+          inline(c, th);
+          tr.append(th);
+        }
+        table.append(h("thead", {}, tr));
+      }
+      const tb = h("tbody", {});
+      for (const r of body) {
+        const tr = h("tr", {});
+        for (const c of r) {
+          const td = h("td", /^\**[-+−‑]?\$?[\d,.]+%?\**$/.test(c) ? { class: "value" } : {});
+          inline(c, td);
+          tr.append(td);
+        }
+        tb.append(tr);
+      }
+      table.append(tb);
+      wrap.append(h("div", { class: "table-scroll" }, table));
+      continue;
+    }
     if (lines.every((l) => /^\s*([-*]|\d+\.)\s+/.test(l))) {
       const ul = h("ul", { class: "tight" });
       for (const l of lines) {
@@ -793,7 +821,7 @@ function renderGeneral(el: HTMLElement) {
       "p",
       { class: "small muted" },
       w.groqVia()
-        ? `Sent to Groq${w.groqVia() === "relay" ? " through TAXXY's shared connection" : " with your key"}, which may search the web. Don't include account numbers or personal details.`
+        ? "Sent from your browser to Groq with your key, which may search the web. Don't include account numbers or personal details."
         : "Needs an AI connection: add a free Groq key in Settings.",
     ),
   );

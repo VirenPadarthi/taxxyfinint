@@ -11,3 +11,9 @@ dialog .stack > label { margin-top: 10px; }
 .search-result.answer { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; background: var(--card); }
 .search-result.answer h3 { margin: 0; }
 .search-result details summary { cursor: pointer; font-weight: 600; }
+
+/* Tables inside chat answers */
+.msg .table-scroll { overflow-x: auto; margin: 6px 0; }
+.msg table.md-table { width: 100%; font-size: 0.9rem; }
+.msg table.md-table th, .msg table.md-table td { padding: 6px 8px; }
+.msg table.md-table td.value { text-align: right; }

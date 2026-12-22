@@ -23,34 +23,29 @@ export function newRef(): string {
   return Array.from(b, (x) => x.toString(36).padStart(2, "0")).join("").slice(0, 6).toUpperCase();
 }
 
-const P = (provider: string) => (provider === "groq" ? "Groq" : provider === "relay" ? "TAXXY's shared AI connection" : provider === "gemini" ? "Google Gemini" : "the AI service");
+const P = (provider: string) => (provider === "groq" ? "Groq" : provider === "gemini" ? "Google Gemini" : "the AI service");
 
-/** Wording for failures of TAXXY's shared connection, where the visitor has no key to fix. */
-const RELAY: Record<string, Omit<FriendlyError, "code" | "ref" | "retryable">> = {
-  provider_auth: { title: "The shared AI connection isn't working", message: "TAXXY's shared connection to Groq isn't available right now. This isn't anything you did.", hint: "Try again later, or add your own free Groq key in Settings to keep going." },
-  provider_unavailable: { title: "The shared AI connection is unavailable", message: "TAXXY's shared connection couldn't complete the request.", hint: "Try again in a moment, or add your own free Groq key in Settings." },
-  provider_rate_limited: { title: "TAXXY is busy right now", message: "The free shared AI connection has hit its limit for the moment, because everyone using TAXXY shares it.", hint: "Wait a minute or two and press Retry, or add your own free Groq key in Settings for your own limit." },
-  provider_network: { title: "Couldn't reach TAXXY's AI connection", message: "Your browser couldn't connect to TAXXY's shared AI connection. You may be offline, or a network filter blocked it.", hint: "Check your connection and try again." },
-  provider_too_large: { title: "Too large for the shared connection", message: "This request is bigger than TAXXY's shared connection accepts (about 4 MB for photos).", hint: "Use a smaller photo or a shorter document, or add your own Groq key in Settings." },
-  provider_rejected: { title: "The request wasn't accepted", message: "TAXXY's shared connection only accepts its standard models and requests.", hint: "If you changed a model in Settings, set it back, or add your own Groq key to use other models." },
-  provider_model_unavailable: { title: "Model not available", message: "That model isn't available through TAXXY's shared connection.", hint: "Reset the models in Settings, or add your own Groq key." },
-};
+/** Optional wording for a provider route the base app doesn't know about (used by add-ons). */
+export interface ProviderWording {
+  name: string;
+  messages: Record<string, Omit<FriendlyError, "code" | "ref" | "retryable">>;
+}
 
 const PROVIDER: Record<string, (p: string) => Omit<FriendlyError, "code" | "ref" | "retryable">> = {
-  provider_auth: (p) => ({ title: `${P(p)} rejected the API key`, message: `The key you entered for ${P(p)} wasn't accepted.`, hint: "Check the key in Settings (no spaces), or create a new free key." }),
-  provider_rate_limited: (p) => ({ title: `${P(p)} free-tier limit reached`, message: `${P(p)} is limiting requests on this key right now.`, hint: "Wait a minute and try again. Free tiers also have daily limits that reset the next day." }),
-  provider_too_large: (p) => ({ title: "Too much text for this model", message: `${P(p)} said the request was too large for your key's limits.`, hint: "Try a shorter document or a smaller page range." }),
-  provider_unavailable: (p) => ({ title: `${P(p)} is having problems`, message: `${P(p)} didn't complete the request.`, hint: "Try again in a moment." }),
-  provider_timeout: (p) => ({ title: "That took too long", message: `${P(p)} didn't answer in time, so TAXXY stopped waiting.`, hint: "Try again. Large documents take longer." }),
+  provider_auth: (p) => ({ title: `${p} rejected the API key`, message: `The key you entered for ${p} wasn't accepted.`, hint: "Check the key in Settings (no spaces), or create a new free key." }),
+  provider_rate_limited: (p) => ({ title: `${p} free-tier limit reached`, message: `${p} is limiting requests on this key right now.`, hint: "Wait a minute and try again. Free tiers also have daily limits that reset the next day." }),
+  provider_too_large: (p) => ({ title: "Too much text for this model", message: `${p} said the request was too large for your key's limits.`, hint: "Try a shorter document or a smaller page range." }),
+  provider_unavailable: (p) => ({ title: `${p} is having problems`, message: `${p} didn't complete the request.`, hint: "Try again in a moment." }),
+  provider_timeout: (p) => ({ title: "That took too long", message: `${p} didn't answer in time, so TAXXY stopped waiting.`, hint: "Try again. Large documents take longer." }),
   provider_network: (p) => ({
-    title: `Couldn't reach ${P(p)}`,
-    message: `Your browser couldn't connect to ${P(p)}. You may be offline, or a browser extension, network filter or the service itself blocked the request.`,
+    title: `Couldn't reach ${p}`,
+    message: `Your browser couldn't connect to ${p}. You may be offline, or a browser extension, network filter or the service itself blocked the request.`,
     hint: "Check your connection and try again. If it keeps failing, the service may not accept requests from browsers.",
   }),
-  provider_bad_output: (p) => ({ title: "The answer came back unusable", message: `${P(p)} returned something TAXXY couldn't read as a breakdown.`, hint: "Try again; results vary between attempts." }),
-  provider_blocked: (p) => ({ title: "Request declined", message: `${P(p)} declined to process this document.` }),
-  provider_rejected: (p) => ({ title: `${P(p)} rejected the request`, message: `${P(p)} returned an error for this request.`, hint: "If a model name was changed in Settings, check it exists." }),
-  provider_model_unavailable: (p) => ({ title: "Model not available", message: `${P(p)} doesn't offer the selected model on your key.`, hint: "Pick another model in Settings." }),
+  provider_bad_output: (p) => ({ title: "The answer came back unusable", message: `${p} returned something TAXXY couldn't read as a breakdown.`, hint: "Try again; results vary between attempts." }),
+  provider_blocked: (p) => ({ title: "Request declined", message: `${p} declined to process this document.` }),
+  provider_rejected: (p) => ({ title: `${p} rejected the request`, message: `${p} returned an error for this request.`, hint: "If a model name was changed in Settings, check it exists." }),
+  provider_model_unavailable: (p) => ({ title: "Model not available", message: `${p} doesn't offer the selected model on your key.`, hint: "Pick another model in Settings." }),
   scanned_pdf_unsupported: () => ({
     title: "Scanned PDFs can't be read here",
     message: "This PDF has no text layer, and the free Groq models can only read text and images, not PDF files.",
@@ -68,10 +63,11 @@ const LOCAL: Record<string, Omit<FriendlyError, "code" | "ref" | "retryable">> =
   internal: { title: "Something went wrong", message: "TAXXY hit an unexpected problem. Your documents are still only in this tab.", hint: "Try again. If it keeps happening, reload the page (this ends the session)." },
 };
 
-export function toFriendly(e: unknown, provider = ""): FriendlyError {
+export function toFriendly(e: unknown, provider = "", wording?: ProviderWording): FriendlyError {
   const ref = newRef();
   if (e instanceof ProviderError) {
-    const f = (provider === "relay" && RELAY[e.code]) || (PROVIDER[e.code] ?? PROVIDER.provider_rejected)(provider);
+    const name = wording ? wording.name : P(provider);
+    const f = wording?.messages[e.code] ?? (PROVIDER[e.code] ?? PROVIDER.provider_rejected)(name);
     return { code: e.code, ref, retryable: e.retryable || e.code === "provider_auth", detail: e.detail, ...f };
   }
   if (e instanceof HttpError) {

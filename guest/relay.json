@@ -1,5 +1,0 @@
-{
-  "_comment": "url: the Groq relay for this static build (leave empty to require visitors' own keys). redirectTo: if set, the GitHub Pages site only forwards visitors to this address.",
-  "url": "",
-  "redirectTo": "https://taxxyfinint.lovable.app"
-}

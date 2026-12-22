@@ -39,17 +39,22 @@ const step = async (name, fn) => {
 // ---- fake providers, switchable per test
 let groqMode = "ok";
 const groqCalls = [];
+const groqAuth = [];
 const analysisFor = (ref, quote, value) =>
   JSON.stringify({ doc_type: "Statement", summary: "Synthetic test.", fields: [{ category: "totals", label: "Closing balance", value, origin: "document", confidence: 0.9, source_ref: ref, quote, formula: null, note: null }], not_found: [], transcription: [] });
 async function routeProviders(ctx) {
   await ctx.route("https://api.groq.com/**", async (route) => {
     const body = JSON.parse(route.request().postData() ?? "{}");
     groqCalls.push(body);
+    groqAuth.push(route.request().headers()["authorization"] ?? null);
     if (groqMode === "401") return route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: { message: "Invalid API Key" } }) });
     if (groqMode === "429") return route.fulfill({ status: 429, contentType: "application/json", body: JSON.stringify({ error: { message: "Rate limit reached for model" } }) });
     if (groqMode === "block") return route.abort("blockedbyclient");
     if (body.stream) {
-      return route.fulfill({ status: 200, contentType: "text/event-stream", body: 'data: {"choices":[{"delta":{"content":"The closing balance is 8966.11 "}}]}\n\ndata: {"choices":[{"delta":{"content":"[A1]."}}]}\n\ndata: [DONE]\n\n' });
+      return route.fulfill({ status: 200, contentType: "text/event-stream", body: 'data: {"choices":[{"delta":{"content":"**Balances**\\n\\n| Item | Amount |\\n|---|---|\\n| Closing balance | $8,966.11 |\\n\\n*Interpretation*: The closing balance is 8966.11 "}}]}\n\ndata: {"choices":[{"delta":{"content":"[A1]."}}]}\n\ndata: [DONE]\n\n' });
+    }
+    if (body.tools && JSON.stringify(body.messages).includes("Question:")) {
+      return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ choices: [{ message: { content: "**Google** announced new AI features this week.【0†L1-L3】\n\n- Alphabet shares rose", executed_tools: [{ output: "【0†Google unveils new AI features†example.com】\nURL: https://news.example/google-ai\nStory text" }] } }] }) });
     }
     if (body.tools) {
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ choices: [{ message: { content: "- Summary point", executed_tools: [{ search_results: { results: [{ title: "Reconciliation guide", url: "https://example.org/guide", content: "How to reconcile.", published_date: "2026-11-30" }] } }] } }] }) });
@@ -150,6 +155,12 @@ await step("ask: streamed Groq answer with a working citation; a chat failure sh
   await page.getByLabel("Your question").fill("What is the closing balance?");
   await page.getByRole("button", { name: "Ask", exact: true }).click();
   await page.getByText(/Live answer by Groq/).waitFor();
+  // Markdown in answers renders as a real table, bold and italics (no raw | or ** left).
+  const answer = page.locator(".msg.assistant").first();
+  await answer.locator("table.md-table td.value", { hasText: "$8,966.11" }).waitFor();
+  assert.equal(await answer.locator("strong", { hasText: "Balances" }).count(), 1);
+  assert.equal(await answer.locator("em", { hasText: "Interpretation" }).count(), 1);
+  assert.ok(!(await answer.innerText()).includes("|"));
   await page.locator(".msg.assistant .cite").first().click();
   await page.getByRole("dialog").getByText("Text read by TAXXY from the file").waitFor();
   await page.keyboard.press("Escape");
@@ -176,6 +187,21 @@ await step("web search: private topic blocked before sending; confirmed topic re
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await page.getByRole("link", { name: "Reconciliation guide" }).waitFor();
   await page.getByText("example.org · 2026-11-30").waitFor();
+});
+
+await step("Ask anything with the visitor's key: Groq browser_search, answer with sources, no relay", async () => {
+  await page.getByRole("button", { name: /Ask anything/ }).click();
+  await page.getByLabel("Your question").fill("What's the latest news on Google?");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+  await page.getByText("announced new AI features").waitFor();
+  assert.ok(!(await page.locator(".search-result.answer").first().innerText()).includes("【"));
+  await page.getByText("1 source").click();
+  await page.getByRole("link", { name: "Google unveils new AI features" }).waitFor();
+  const call = groqCalls.at(-1);
+  assert.equal(call.model, "openai/gpt-oss-120b");
+  assert.deepEqual(call.tools, [{ type: "browser_search" }]);
+  assert.equal(groqAuth.at(-1), "Bearer gsk_test");
+  await page.getByRole("button", { name: /mine\.csv/ }).click();
 });
 
 await step("export downloads from memory", async () => {
