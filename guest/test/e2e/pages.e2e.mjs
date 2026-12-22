@@ -51,7 +51,7 @@ async function routeProviders(ctx) {
     if (body.stream) {
       return route.fulfill({ status: 200, contentType: "text/event-stream", body: 'data: {"choices":[{"delta":{"content":"The closing balance is 8966.11 "}}]}\n\ndata: {"choices":[{"delta":{"content":"[A1]."}}]}\n\ndata: [DONE]\n\n' });
     }
-    if (String(body.model).includes("compound")) {
+    if (body.tools) {
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ choices: [{ message: { content: "- Summary point", executed_tools: [{ search_results: { results: [{ title: "Reconciliation guide", url: "https://example.org/guide", content: "How to reconcile.", published_date: "2026-11-30" }] } }] } }] }) });
     }
     const ref = (/\[([A-Z]1)\]/.exec(JSON.stringify(body.messages)) ?? [, "A1"])[1];

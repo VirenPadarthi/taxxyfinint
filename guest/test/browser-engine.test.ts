@@ -179,7 +179,8 @@ test("web search: needs Groq; topic screened; only the topic is sent; results se
   }
   const sent = JSON.stringify(calls[0].body);
   assert.ok(sent.includes("small business mileage rules") && !sent.includes("Northwind") && !sent.includes("3,344"));
-  assert.equal((calls[0].body as { model: string }).model, "groq/compound-mini");
+  assert.equal((calls[0].body as { model: string }).model, "openai/gpt-oss-120b");
+  assert.deepEqual((calls[0].body as { tools: unknown }).tools, [{ type: "browser_search" }]);
 });
 
 test("export works offline from memory; wipe aborts in-flight work and clears documents, chat, results and keys", async () => {
@@ -215,7 +216,7 @@ const RELAY = "https://taxxy.example.lovable.app/api/guest-ai";
 
 test("shared connection: with no key, uploads, chat and questions go to the relay with no credentials; samples stay precomputed", async () => {
   const { f, calls } = net((c) =>
-    c.body.model === "groq/compound-mini"
+    c.body.tools
       ? Response.json({ choices: [{ message: { content: "Google announced X. [Reuters](https://www.reuters.com/a)", executed_tools: [{ search_results: { results: [{ title: "Google news", url: "https://news.example/g", content: "snippet", published_date: "2026-12-20" }] } }] } }] })
       : groqJson(analysis("A1", "Total: $5.00", "$5.00")),
   );

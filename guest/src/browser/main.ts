@@ -202,7 +202,7 @@ function openSettings() {
   const models = ws?.models;
   const mText = h("input", { type: "text", id: "m-text", value: models?.groq.text ?? "openai/gpt-oss-120b" }) as HTMLInputElement;
   const mVision = h("input", { type: "text", id: "m-vision", value: models?.groq.vision ?? "qwen/qwen3.8-27b" }) as HTMLInputElement;
-  const mSearch = h("input", { type: "text", id: "m-search", value: models?.groq.search ?? "groq/compound-mini" }) as HTMLInputElement;
+  const mSearch = h("input", { type: "text", id: "m-search", value: models?.groq.search ?? "openai/gpt-oss-120b" }) as HTMLInputElement;
   const mGem = h("input", { type: "text", id: "m-gemini", value: models?.gemini ?? "gemini-3.6-flash" }) as HTMLInputElement;
   const dlg = h(
     "dialog",

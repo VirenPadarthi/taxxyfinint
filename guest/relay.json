@@ -1,4 +1,5 @@
 {
-  "_comment": "Address of the Groq relay route in the Lovable app, e.g. https://<your-app>.lovable.app/api/guest-ai. Leave empty to require visitors' own keys.",
-  "url": ""
+  "_comment": "url: the Groq relay for this static build (leave empty to require visitors' own keys). redirectTo: if set, the GitHub Pages site only forwards visitors to this address.",
+  "url": "",
+  "redirectTo": "https://taxxyfinint.lovable.app"
 }

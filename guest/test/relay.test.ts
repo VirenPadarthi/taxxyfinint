@@ -16,7 +16,7 @@ function req(body: unknown, opts: { origin?: string | null; method?: string; ip?
   });
 }
 
-const good = { model: "openai/gpt-oss-120b", messages: [{ role: "user", content: "hi" }], stream: true, temperature: 3, max_completion_tokens: 999999, tools: [{ evil: true }], user: "x" };
+const good = { model: "openai/gpt-oss-120b", messages: [{ role: "user", content: "hi" }], stream: true, temperature: 3, max_completion_tokens: 999999, user: "x", seed: 7 };
 
 function upstream(status = 200, body = "data: {}\n\n") {
   const calls: { url: string; init: RequestInit }[] = [];
@@ -102,4 +102,33 @@ test("the TAXXY site itself (same origin as the relay) is always allowed", async
   // A look-alike origin is not.
   const fake = new Request("https://taxxyfinint.lovable.app/api/guest-ai", { method: "POST", headers: { origin: "https://taxxyfinint-lovable.app.evil.example" }, body: JSON.stringify(good) });
   assert.equal((await handleGuestRelay(fake, { GROQ_API_KEY: KEY }, u.f)).status, 403);
+});
+
+test("web search: only the browser_search tool on the GPT-OSS model is forwarded", async () => {
+  resetRelayLimitsForTests();
+  const u = upstream();
+  const search = { ...good, tools: [{ type: "browser_search" }], tool_choice: "required", reasoning_effort: "low" };
+  assert.equal((await handleGuestRelay(req(search), { GROQ_API_KEY: KEY }, u.f)).status, 200);
+  const sent = JSON.parse(String(u.calls[0].init.body));
+  assert.deepEqual(sent.tools, [{ type: "browser_search" }]);
+  assert.equal(sent.tool_choice, "required");
+  assert.equal(sent.reasoning_effort, "low");
+  const other = { ...good, tools: [{ type: "function", function: { name: "x" } }] };
+  assert.equal((await handleGuestRelay(req(other), { GROQ_API_KEY: KEY }, u.f)).status, 400);
+  const wrongModel = { ...search, model: "qwen/qwen3.8-27b" };
+  assert.equal((await handleGuestRelay(req(wrongModel), { GROQ_API_KEY: KEY }, u.f)).status, 400);
+  assert.equal(u.calls.length, 1);
+});
+
+test("browser-search answers: citation markers stripped, sources taken from tool output", async () => {
+  const { groqProvider, DEFAULT_GROQ_MODELS } = await import("../src/browser/groq.ts");
+  const f = (async () =>
+    Response.json({
+      choices: [{ message: { content: "Alphabet shares rose 2%.【1†L3-L5】 See https://www.reuters.com/tech/alphabet.", executed_tools: [{ output: "【0†Google unveils new AI features†www.theverge.com】\nURL: https://www.theverge.com/google-ai\nSome text" }] } }],
+    })) as unknown as typeof fetch;
+  const p = groqProvider("", DEFAULT_GROQ_MODELS, f, "https://relay.test/api/guest-ai");
+  const out = (await p.search({ topic: "news on Google", kind: "ask", signal: new AbortController().signal })) as unknown as { summary: string; results: { url: string; title: string }[] };
+  assert.equal(out.summary, "Alphabet shares rose 2%. See https://www.reuters.com/tech/alphabet.");
+  assert.deepEqual(out.results.map((r) => r.url), ["https://www.theverge.com/google-ai", "https://www.reuters.com/tech/alphabet"]);
+  assert.equal(out.results[0].title, "Google unveils new AI features");
 });

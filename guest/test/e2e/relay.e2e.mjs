@@ -48,7 +48,7 @@ await ctx.route(RELAY, async (route) => {
   const body = JSON.parse(req.postData() ?? "{}");
   calls.push({ body, auth: req.headers()["authorization"] ?? null });
   if (mode === "busy") return route.fulfill({ status: 429, headers: cors, contentType: "application/json", body: JSON.stringify({ error: { code: "relay_busy", message: "busy" } }) });
-  if (String(body.model).includes("compound")) {
+  if (body.tools) {
     return route.fulfill({
       status: 200,
       headers: cors,
@@ -86,7 +86,7 @@ await step("Ask anything answers a news question with sources, through the relay
   await page.getByRole("link", { name: "Google unveils features" }).waitFor();
   assert.equal(calls.length, 1);
   assert.equal(calls[0].auth, null);
-  assert.equal(calls[0].body.model, "groq/compound-mini");
+  assert.deepEqual(calls[0].body.tools, [{ type: "browser_search" }]);
   await page.screenshot({ path: join(root, "_site", "..", "relay-ask.png") });
 });
 

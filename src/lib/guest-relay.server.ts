@@ -15,7 +15,7 @@ const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 
 export const RELAY_DEFAULTS = {
   origins: ["https://virenpadarthi.github.io"],
-  models: ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "groq/compound-mini"],
+  models: ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"],
   maxBodyBytes: 5 * 1024 * 1024, // Groq caps base64 images at about 4 MB
   maxMessages: 40,
   maxCompletionTokens: 6000,
@@ -115,6 +115,17 @@ export function sanitizeBody(raw: unknown): { ok: true; body: Json } | { ok: fal
   if (b["stream"] === true) out["stream"] = true;
   const rf = b["response_format"];
   if (rf && typeof rf === "object" && (rf as Json)["type"] === "json_object") out["response_format"] = { type: "json_object" };
+  // Web search: only Groq's built-in browser_search tool, nothing else.
+  const tools = b["tools"];
+  if (tools !== undefined) {
+    const ok = Array.isArray(tools) && tools.length === 1 && tools[0] && typeof tools[0] === "object" && (tools[0] as Json)["type"] === "browser_search";
+    if (!ok || model !== "openai/gpt-oss-120b") return { ok: false, message: "Only TAXXY's web search tool is available." };
+    out["tools"] = [{ type: "browser_search" }];
+    const choice = b["tool_choice"];
+    if (choice === "required" || choice === "auto") out["tool_choice"] = choice;
+  }
+  const effort = b["reasoning_effort"];
+  if (effort === "low" || effort === "medium" || effort === "high") out["reasoning_effort"] = effort;
   const temperature = b["temperature"];
   if (typeof temperature === "number" && Number.isFinite(temperature)) out["temperature"] = Math.min(1, Math.max(0, temperature));
   const requested = b["max_completion_tokens"];
