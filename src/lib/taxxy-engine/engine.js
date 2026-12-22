@@ -1724,7 +1724,7 @@ var URL_CHAT = "https://api.groq.com/openai/v1/chat/completions";
 var DEFAULT_GROQ_MODELS = {
   text: "openai/gpt-oss-120b",
   vision: "qwen/qwen3.8-27b",
-  search: "groq/compound-mini"
+  search: "openai/gpt-oss-120b"
 };
 var JSON_ONLY = `
 
@@ -1822,7 +1822,11 @@ function groqProvider(apiKey, models, fetchImpl, endpoint = URL_CHAT) {
 Question: ${topic}` : kind === "news" ? `Today is ${(/* @__PURE__ */ new Date()).toISOString().slice(0, 10)}. Find news from the past two weeks about: ${topic}. Summarise the main developments in 3 to 5 short bullet points and cite sources.` : `Search the web for: ${topic}. Summarise the key facts in 3 short bullet points and cite sources.`
             }
           ],
-          temperature: 0.2
+          temperature: 0.2,
+          // Groq's built-in web search for GPT-OSS models (the older groq/compound models were retired in 2026).
+          tools: [{ type: "browser_search" }],
+          tool_choice: "required",
+          reasoning_effort: "low"
         },
         signal
       );
@@ -1843,7 +1847,22 @@ Question: ${topic}` : kind === "news" ? `Today is ${(/* @__PURE__ */ new Date())
           results.push({ title: m[1], url: m[2], snippet: "", date: null, source: "" });
         }
       }
-      const summary = (msg?.content ?? "").replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, "$1").slice(0, kind === "ask" ? 4e3 : 1500);
+      for (const tool of msg?.executed_tools ?? []) {
+        const out = typeof tool.output === "string" ? tool.output : "";
+        for (const m of out.matchAll(/(?:【\d+†([^†】\n]{1,200})†[^】]*】\s*|^\s*(?:Title:\s*)?([^\n]{3,200})\n)?[^\S\n]*(?:URL:\s*)?(https?:\/\/[^\s)\]】"'<>]+)/gm)) {
+          const url = m[3].replace(/[.,;]+$/, "");
+          if (seen.has(url)) continue;
+          seen.add(url);
+          results.push({ title: (m[1] ?? m[2] ?? "").replace(/【[^】]*】/g, "").trim() || url, url, snippet: "", date: null, source: "" });
+        }
+      }
+      for (const m of (msg?.content ?? "").matchAll(/https?:\/\/[^\s)\]】"'<>]+/g)) {
+        const url = m[0].replace(/[.,;]+$/, "");
+        if (seen.has(url)) continue;
+        seen.add(url);
+        results.push({ title: url, url, snippet: "", date: null, source: "" });
+      }
+      const summary = (msg?.content ?? "").replace(/【[^】]*】/g, "").replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, "$1").slice(0, kind === "ask" ? 4e3 : 1500);
       return { results: results.slice(0, 8), usage: { ...usage(body), requests: 1 }, summary };
     }
   };
@@ -1855,31 +1874,22 @@ function newRef() {
   crypto.getRandomValues(b);
   return Array.from(b, (x) => x.toString(36).padStart(2, "0")).join("").slice(0, 6).toUpperCase();
 }
-var P = (provider) => provider === "groq" ? "Groq" : provider === "relay" ? "TAXXY's shared AI connection" : provider === "gemini" ? "Google Gemini" : "the AI service";
-var RELAY = {
-  provider_auth: { title: "The shared AI connection isn't working", message: "TAXXY's shared connection to Groq isn't available right now. This isn't anything you did.", hint: "Try again later, or add your own free Groq key in Settings to keep going." },
-  provider_unavailable: { title: "The shared AI connection is unavailable", message: "TAXXY's shared connection couldn't complete the request.", hint: "Try again in a moment, or add your own free Groq key in Settings." },
-  provider_rate_limited: { title: "TAXXY is busy right now", message: "The free shared AI connection has hit its limit for the moment, because everyone using TAXXY shares it.", hint: "Wait a minute or two and press Retry, or add your own free Groq key in Settings for your own limit." },
-  provider_network: { title: "Couldn't reach TAXXY's AI connection", message: "Your browser couldn't connect to TAXXY's shared AI connection. You may be offline, or a network filter blocked it.", hint: "Check your connection and try again." },
-  provider_too_large: { title: "Too large for the shared connection", message: "This request is bigger than TAXXY's shared connection accepts (about 4 MB for photos).", hint: "Use a smaller photo or a shorter document, or add your own Groq key in Settings." },
-  provider_rejected: { title: "The request wasn't accepted", message: "TAXXY's shared connection only accepts its standard models and requests.", hint: "If you changed a model in Settings, set it back, or add your own Groq key to use other models." },
-  provider_model_unavailable: { title: "Model not available", message: "That model isn't available through TAXXY's shared connection.", hint: "Reset the models in Settings, or add your own Groq key." }
-};
+var P = (provider) => provider === "groq" ? "Groq" : provider === "gemini" ? "Google Gemini" : "the AI service";
 var PROVIDER = {
-  provider_auth: (p) => ({ title: `${P(p)} rejected the API key`, message: `The key you entered for ${P(p)} wasn't accepted.`, hint: "Check the key in Settings (no spaces), or create a new free key." }),
-  provider_rate_limited: (p) => ({ title: `${P(p)} free-tier limit reached`, message: `${P(p)} is limiting requests on this key right now.`, hint: "Wait a minute and try again. Free tiers also have daily limits that reset the next day." }),
-  provider_too_large: (p) => ({ title: "Too much text for this model", message: `${P(p)} said the request was too large for your key's limits.`, hint: "Try a shorter document or a smaller page range." }),
-  provider_unavailable: (p) => ({ title: `${P(p)} is having problems`, message: `${P(p)} didn't complete the request.`, hint: "Try again in a moment." }),
-  provider_timeout: (p) => ({ title: "That took too long", message: `${P(p)} didn't answer in time, so TAXXY stopped waiting.`, hint: "Try again. Large documents take longer." }),
+  provider_auth: (p) => ({ title: `${p} rejected the API key`, message: `The key you entered for ${p} wasn't accepted.`, hint: "Check the key in Settings (no spaces), or create a new free key." }),
+  provider_rate_limited: (p) => ({ title: `${p} free-tier limit reached`, message: `${p} is limiting requests on this key right now.`, hint: "Wait a minute and try again. Free tiers also have daily limits that reset the next day." }),
+  provider_too_large: (p) => ({ title: "Too much text for this model", message: `${p} said the request was too large for your key's limits.`, hint: "Try a shorter document or a smaller page range." }),
+  provider_unavailable: (p) => ({ title: `${p} is having problems`, message: `${p} didn't complete the request.`, hint: "Try again in a moment." }),
+  provider_timeout: (p) => ({ title: "That took too long", message: `${p} didn't answer in time, so TAXXY stopped waiting.`, hint: "Try again. Large documents take longer." }),
   provider_network: (p) => ({
-    title: `Couldn't reach ${P(p)}`,
-    message: `Your browser couldn't connect to ${P(p)}. You may be offline, or a browser extension, network filter or the service itself blocked the request.`,
+    title: `Couldn't reach ${p}`,
+    message: `Your browser couldn't connect to ${p}. You may be offline, or a browser extension, network filter or the service itself blocked the request.`,
     hint: "Check your connection and try again. If it keeps failing, the service may not accept requests from browsers."
   }),
-  provider_bad_output: (p) => ({ title: "The answer came back unusable", message: `${P(p)} returned something TAXXY couldn't read as a breakdown.`, hint: "Try again; results vary between attempts." }),
-  provider_blocked: (p) => ({ title: "Request declined", message: `${P(p)} declined to process this document.` }),
-  provider_rejected: (p) => ({ title: `${P(p)} rejected the request`, message: `${P(p)} returned an error for this request.`, hint: "If a model name was changed in Settings, check it exists." }),
-  provider_model_unavailable: (p) => ({ title: "Model not available", message: `${P(p)} doesn't offer the selected model on your key.`, hint: "Pick another model in Settings." }),
+  provider_bad_output: (p) => ({ title: "The answer came back unusable", message: `${p} returned something TAXXY couldn't read as a breakdown.`, hint: "Try again; results vary between attempts." }),
+  provider_blocked: (p) => ({ title: "Request declined", message: `${p} declined to process this document.` }),
+  provider_rejected: (p) => ({ title: `${p} rejected the request`, message: `${p} returned an error for this request.`, hint: "If a model name was changed in Settings, check it exists." }),
+  provider_model_unavailable: (p) => ({ title: "Model not available", message: `${p} doesn't offer the selected model on your key.`, hint: "Pick another model in Settings." }),
   scanned_pdf_unsupported: () => ({
     title: "Scanned PDFs can't be read here",
     message: "This PDF has no text layer, and the free Groq models can only read text and images, not PDF files.",
@@ -1895,10 +1905,11 @@ var LOCAL = {
   offline: { title: "You're offline", message: "TAXXY can still show what's already on screen, but it can't reach the AI service.", hint: "Reconnect and try again." },
   internal: { title: "Something went wrong", message: "TAXXY hit an unexpected problem. Your documents are still only in this tab.", hint: "Try again. If it keeps happening, reload the page (this ends the session)." }
 };
-function toFriendly(e, provider = "") {
+function toFriendly(e, provider = "", wording) {
   const ref = newRef();
   if (e instanceof ProviderError) {
-    const f = provider === "relay" && RELAY[e.code] || (PROVIDER[e.code] ?? PROVIDER.provider_rejected)(provider);
+    const name = wording ? wording.name : P(provider);
+    const f = wording?.messages[e.code] ?? (PROVIDER[e.code] ?? PROVIDER.provider_rejected)(name);
     return { code: e.code, ref, retryable: e.retryable || e.code === "provider_auth", detail: e.detail, ...f };
   }
   if (e instanceof HttpError) {
@@ -1923,8 +1934,6 @@ var Workspace = class {
   chat = [];
   searches = [];
   keys = { gemini: "", groq: "" };
-  /** TAXXY's Groq relay (holds a key server-side). Empty when not configured. A personal Groq key always takes precedence. */
-  relayUrl = "";
   models = { gemini: "gemini-3.6-flash", groq: { ...DEFAULT_GROQ_MODELS } };
   deps;
   listeners = /* @__PURE__ */ new Set();
@@ -2010,16 +2019,20 @@ var Workspace = class {
     this.emit();
     void this.analyze(d);
   }
-  /** How Groq is reached: the visitor's own key, TAXXY's relay, or not at all. */
+  /** How Groq is reached: "key" when the visitor entered one, "" when not. Subclasses may add other routes. */
   groqVia() {
-    return this.keys.groq ? "key" : this.relayUrl ? "relay" : "";
+    return this.keys.groq ? "key" : "";
   }
-  /** Error/label id for Groq calls: "relay" when going through TAXXY's shared connection. */
+  /** Provider id used for Groq in labels and error messages. */
   groqLabel() {
-    return this.groqVia() === "relay" ? "relay" : "groq";
+    return "groq";
+  }
+  /** Where Groq requests go when there's no visitor key (none in the base engine). */
+  groqEndpoint() {
+    return void 0;
   }
   groq() {
-    return groqProvider(this.keys.groq, this.models.groq, this.deps.fetch, this.relayUrl || void 0);
+    return groqProvider(this.keys.groq, this.models.groq, this.deps.fetch, this.groqEndpoint());
   }
   /** Provider for one document, or null for the precomputed sample result. Never routes uploads to Gemini. */
   providerForDoc(doc2) {
@@ -2094,8 +2107,7 @@ var Workspace = class {
     }
   }
   providerOf(doc2) {
-    const g = this.groqVia() === "relay" ? "relay" : "groq";
-    return doc2.origin === "upload" ? g : this.keys.gemini ? "gemini" : this.keys.groq ? "groq" : "";
+    return doc2.origin === "upload" ? this.groqLabel() : this.keys.gemini ? "gemini" : this.keys.groq ? "groq" : "";
   }
   source(ref) {
     for (const d of this.docs) {
@@ -2117,7 +2129,7 @@ var Workspace = class {
   chatProviderId() {
     try {
       const id = this.chatProvider()?.id ?? "";
-      return id === "groq" && this.groqVia() === "relay" ? "relay" : id;
+      return id === "groq" ? this.groqLabel() : id;
     } catch {
       return "groq";
     }
@@ -2300,12 +2312,41 @@ ${ctx.text}`, history, signal: ac.signal })) {
   }
 };
 
+// src/browser/relay.ts
+var RelayWorkspace = class extends Workspace {
+  relayUrl = "";
+  groqVia() {
+    return this.keys.groq ? "key" : this.relayUrl ? "relay" : "";
+  }
+  groqLabel() {
+    return this.groqVia() === "relay" ? "relay" : "groq";
+  }
+  groqEndpoint() {
+    return this.relayUrl || void 0;
+  }
+};
+var RELAY = {
+  name: "TAXXY's shared AI connection",
+  messages: {
+    provider_auth: { title: "The shared AI connection isn't working", message: "TAXXY's shared connection to Groq isn't available right now. This isn't anything you did.", hint: "Try again later." },
+    provider_unavailable: { title: "The shared AI connection is unavailable", message: "TAXXY's shared connection couldn't complete the request.", hint: "Try again in a moment." },
+    provider_rate_limited: { title: "TAXXY is busy right now", message: "The free shared AI connection has hit its limit for the moment, because everyone using TAXXY shares it.", hint: "Wait a minute or two and press Retry." },
+    provider_network: { title: "Couldn't reach TAXXY's AI connection", message: "Your browser couldn't connect to TAXXY's shared AI connection. You may be offline, or a network filter blocked it.", hint: "Check your connection and try again." },
+    provider_too_large: { title: "Too large for the shared connection", message: "This request is bigger than TAXXY's shared connection accepts (about 4 MB for photos).", hint: "Use a smaller photo or a shorter document." },
+    provider_rejected: { title: "The request wasn't accepted", message: "TAXXY's shared connection only accepts its standard models and requests.", hint: "Try again, or start a new session." },
+    provider_model_unavailable: { title: "Model not available", message: "That model isn't available through TAXXY's shared connection.", hint: "Try again later." }
+  }
+};
+function toFriendly2(e, provider = "") {
+  return provider === "relay" ? toFriendly(e, provider, RELAY) : toFriendly(e, provider);
+}
+
 // src/browser/sdk.ts
 function sampleList() {
   return builtinSamples().list().map((s) => ({ id: s.id, name: s.name, description: s.description }));
 }
 function createWorkspace(relayUrl) {
-  const w = new Workspace({ fetch: (i, init) => fetch(i, init), samples: builtinSamples(), now: Date.now });
+  const w = new RelayWorkspace({ fetch: (i, init) => fetch(i, init), samples: builtinSamples(), now: Date.now });
   w.relayUrl = relayUrl;
   return w;
 }
@@ -2313,8 +2354,8 @@ export {
   DISCLAIMER,
   LIMITS,
   SUPPORTED_SUMMARY,
-  Workspace,
+  RelayWorkspace as Workspace,
   createWorkspace,
   sampleList,
-  toFriendly
+  toFriendly2 as toFriendly
 };

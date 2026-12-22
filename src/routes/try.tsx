@@ -637,10 +637,45 @@ function AnswerCard({ answer }: { answer: Engine.WebSearch }) {
   );
 }
 
-/** Tiny, safe markdown: paragraphs, bullet and numbered lists, **bold**. No HTML is ever injected. */
+/** Tiny, safe markdown: paragraphs, headings, lists, tables, **bold** and *italic*. No HTML is ever injected. */
 function Markdown({ text }: { text: string }) {
   const blocks: ReactNode[] = [];
   let list: { ordered: boolean; items: string[] } | null = null;
+  let table: string[][] | null = null;
+  const flushTable = () => {
+    if (!table) return;
+    const rows = table;
+    table = null;
+    const [head, ...body] = rows;
+    blocks.push(
+      <div key={blocks.length} className="overflow-x-auto">
+        <table className="w-full border-collapse text-[0.875rem]">
+          {head ? (
+            <thead>
+              <tr>
+                {head.map((c, i) => (
+                  <th key={i} className="border-b border-border/80 px-2 py-1.5 text-left text-[0.75rem] font-medium text-muted-foreground">
+                    {inline(c)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+          ) : null}
+          <tbody>
+            {body.map((r, i) => (
+              <tr key={i} className="border-b border-border/50 last:border-0">
+                {r.map((c, j) => (
+                  <td key={j} className={cn("px-2 py-1.5 align-top", /^[-+−‑]?\$?[\d,.]+%?$|^\*\*[-+−‑]?\$?[\d,.]+\*\*$/.test(c) && "whitespace-nowrap text-right tabular-nums")}>
+                    {inline(c)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>,
+    );
+  };
   const flush = () => {
     if (!list) return;
     const items = list.items.map((t, i) => <li key={i}>{inline(t)}</li>);
@@ -659,6 +694,15 @@ function Markdown({ text }: { text: string }) {
   };
   for (const raw of text.split("\n")) {
     const line = raw.trim().replace(/【[^】]*】/g, "");
+    if (line.startsWith("|")) {
+      flush();
+      if (/^\|[\s:|-]+\|?$/.test(line)) continue; // header separator
+      const cells = line.replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
+      while (cells.length > 1 && cells[cells.length - 1] === "") cells.pop();
+      table = [...(table ?? []), cells];
+      continue;
+    }
+    flushTable();
     const bullet = /^[-*•]\s+(.*)$/.exec(line);
     const num = /^\d+[.)]\s+(.*)$/.exec(line);
     if (bullet?.[1] !== undefined || num?.[1] !== undefined) {
@@ -684,12 +728,21 @@ function Markdown({ text }: { text: string }) {
     );
   }
   flush();
+  flushTable();
   return <>{blocks}</>;
 }
 
 function inline(s: string): ReactNode[] {
-  return s.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
-    part.startsWith("**") && part.endsWith("**") ? <strong key={i}>{part.slice(2, -2)}</strong> : <span key={i}>{part}</span>,
+  return s.split(/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*)/g).map((part, i) =>
+    part.startsWith("**") && part.endsWith("**") && part.length > 4 ? (
+      <strong key={i} className="font-medium">
+        {part.slice(2, -2)}
+      </strong>
+    ) : part.startsWith("*") && part.endsWith("*") && part.length > 2 ? (
+      <em key={i}>{part.slice(1, -1)}</em>
+    ) : (
+      <span key={i}>{part}</span>
+    ),
   );
 }
 
@@ -894,7 +947,13 @@ function DocChat({ lib, ws, openSource }: { lib: Lib; ws: Engine.Workspace; open
       <div className="mt-6 space-y-4" aria-live="polite">
         {ws.chat.map((m, i) => (
           <Bubble key={i} role={m.role}>
-            <p className="whitespace-pre-wrap">{m.content.replace(/\s*\[([A-Z]\d+)\]/g, "")}</p>
+            {m.role === "assistant" ? (
+              <div className="space-y-3">
+                <Markdown text={m.content.replace(/\s*\[([A-Z]\d+)\]/g, "")} />
+              </div>
+            ) : (
+              <p className="whitespace-pre-wrap">{m.content}</p>
+            )}
             {m.citations.length ? (
               <div className="mt-2.5 flex flex-wrap gap-1.5">
                 {m.citations.map((c) => (
@@ -918,7 +977,13 @@ function DocChat({ lib, ws, openSource }: { lib: Lib; ws: Engine.Workspace; open
               <p>{asking}</p>
             </Bubble>
             <Bubble role="assistant">
-              <p className="whitespace-pre-wrap">{streaming || "Thinking…"}</p>
+              {streaming ? (
+                <div className="space-y-3">
+                  <Markdown text={streaming.replace(/\s*\[([A-Z]\d+)\]/g, "")} />
+                </div>
+              ) : (
+                <p className="text-muted-foreground">Thinking…</p>
+              )}
             </Bubble>
           </>
         ) : null}

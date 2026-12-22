@@ -4,10 +4,10 @@
 import { builtinSamples } from "../core/samples.ts";
 import { SUPPORTED_SUMMARY } from "../core/files.ts";
 import { DISCLAIMER } from "../core/export.ts";
-import { Workspace, LIMITS } from "./engine.ts";
-import { toFriendly } from "./errors.ts";
+import { LIMITS } from "./engine.ts";
+import { RelayWorkspace, toFriendly } from "./relay.ts";
 
-export { Workspace, LIMITS, toFriendly, SUPPORTED_SUMMARY, DISCLAIMER };
+export { RelayWorkspace as Workspace, LIMITS, toFriendly, SUPPORTED_SUMMARY, DISCLAIMER };
 
 export interface SampleInfo {
   id: string;
@@ -23,8 +23,8 @@ export function sampleList(): SampleInfo[] {
 }
 
 /** A new in-memory session. `relayUrl` is TAXXY's Groq relay ("" for none). */
-export function createWorkspace(relayUrl: string): Workspace {
-  const w = new Workspace({ fetch: (i, init) => fetch(i, init), samples: builtinSamples(), now: Date.now });
+export function createWorkspace(relayUrl: string): RelayWorkspace {
+  const w = new RelayWorkspace({ fetch: (i, init) => fetch(i, init), samples: builtinSamples(), now: Date.now });
   w.relayUrl = relayUrl;
   return w;
 }

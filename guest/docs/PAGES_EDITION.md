@@ -10,7 +10,7 @@ This is the edition to publish. The Cloudflare backend in this folder remains as
 
 | Content | Provider |
 |---|---|
-| Visitor's own documents, questions about them, web search | **Groq** (`openai/gpt-oss-120b` for text, `qwen/qwen3.8-27b` for photos, `groq/compound-mini` for search) |
+| Visitor's own documents, questions about them, web search | **Groq** (`openai/gpt-oss-120b` for text, `qwen/qwen3.8-27b` for photos, `openai/gpt-oss-120b` with the `browser_search` tool for web search) |
 | Synthetic samples only | **Gemini** (`gemini-3.6-flash`), if a Gemini key is set |
 | Anything, with no key | Labelled precomputed results for the samples; uploads are checked but not analysed |
 
@@ -20,19 +20,11 @@ Uploaded documents are **never** sent to Gemini, because Google uses free-tier c
 
 **Content Security Policy.** It's set with a `<meta>` tag. The page may connect only to `api.groq.com` and `generativelanguage.googleapis.com`; there are no inline scripts and no third-party scripts. GitHub Pages can't send headers such as `frame-ancestors`, so the app refuses to run inside another site's frame.
 
-## Shared connection (no key needed)
+## No backend, no embedded keys
 
-GitHub Pages can't hold a secret, so a tiny relay in the Lovable app does: `src/routes/api/guest-ai.ts` (logic in `src/lib/guest-relay.server.ts`, tests in `guest/test/relay.test.ts`). It reads `GROQ_API_KEY` from Lovable Cloud → Secrets and forwards a narrow subset of Groq's chat-completions API.
+The GitHub Pages build is fully static: no relay, no redirect, no server and no API key in the published files. Without a key, visitors can explore the four synthetic samples with labelled precomputed results. Live analysis, chat and web search run only with a key the visitor enters in Settings, which stays in the tab's memory for that session. The Content Security Policy only allows connections to `api.groq.com` and `generativelanguage.googleapis.com`.
 
-- Only `https://virenpadarthi.github.io` may call it (add more with the `GUEST_ALLOWED_ORIGINS` secret, comma-separated).
-- Only TAXXY's three Groq models; text and inline PNG/JPEG/WebP images only; 5 MB per request; at most 6,000 output tokens.
-- Per-visitor (40 requests per 10 minutes) and per-server-instance (1,500 per hour) limits, kept in memory. Groq's own free-tier limits are the hard cap behind them.
-- No logging or storage of content. Groq auth failures are reported as "TAXXY's shared connection isn't working", never as the visitor's key.
-- A visitor's own Groq key always bypasses the relay. Samples stay precomputed (to save the shared quota) unless the visitor adds a key.
-
-To switch it on, put the relay's address in `guest/relay.json` (`https://<published-lovable-app>/api/guest-ai`). The build adds it to the page and to the Content Security Policy. Leave it empty to go back to bring-your-own-key.
-
-**Ask anything.** With any Groq connection, visitors can ask general questions without a document (for example "What's the latest news on Google?"). These go to `groq/compound-mini`, which can search the web, and come back with sources. Questions are screened first: emails, SSN/EIN/IBAN-like strings, long numbers and values copied from loaded documents are refused before anything is sent. Money amounts are allowed in general questions.
+**Ask anything** (with a Groq key): general questions without a document, such as "What's the latest news on Google?". It uses `openai/gpt-oss-120b` with Groq's built-in `browser_search` tool; Groq retired its `groq/compound` models in 2026. Questions are screened first: emails, SSN/EIN/IBAN-like strings, long numbers and values copied from loaded documents are refused before anything is sent. Money amounts are allowed in general questions. Chat answers render Markdown tables, bold, italics and lists.
 
 ## Error handling (what visitors see)
 
@@ -77,9 +69,8 @@ The server edition returns the same style of JSON errors, and now includes a ref
 
 ## Limits and honest caveats
 
-- **Shared connection limits.** Everyone shares the operator's free Groq quota. When it runs out, visitors see "TAXXY is busy right now" with Retry, and the option to add their own key.
 - **Browser access unverified.** Direct browser calls to Groq and Gemini could not be tested from this workspace, which has no internet access to those hosts. If either provider refuses browser requests, visitors see the "Couldn't reach …" message. The fix then would be a small proxy, which is a different hosting choice.
 - **Free-tier limits** belong to each visitor's own key and vary by model (some Gemini free-tier models allow very few requests per day).
 - **Groq data handling** is governed by the visitor's Groq account. Groq's terms say it doesn't train on API inputs, and zero data retention can be switched on in Groq's Data Controls.
 - **Scanned PDFs** can't be read with Groq, because its models take text and images, not PDF files. Visitors are told to upload a photo or screenshot instead.
-- **Web search on Groq** (`groq/compound`) is listed at $5 per 1,000 searches on paid plans. Whether it is included on a free key isn't stated; if Groq refuses, the visitor sees the provider's message.
+- **Web search on Groq** (`browser_search` on GPT-OSS) hasn't been verified on a free key; if Groq refuses, the visitor sees the provider's message.

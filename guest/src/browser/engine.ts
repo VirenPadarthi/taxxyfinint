@@ -89,8 +89,6 @@ export class Workspace {
   chat: ChatMsg[] = [];
   searches: WebSearch[] = [];
   keys = { gemini: "", groq: "" };
-  /** TAXXY's Groq relay (holds a key server-side). Empty when not configured. A personal Groq key always takes precedence. */
-  relayUrl = "";
   models: { gemini: string; groq: GroqModels } = { gemini: "gemini-3.6-flash", groq: { ...DEFAULT_GROQ_MODELS } };
   private deps: EngineDeps;
   private listeners = new Set<() => void>();
@@ -187,16 +185,20 @@ export class Workspace {
     void this.analyze(d);
   }
 
-  /** How Groq is reached: the visitor's own key, TAXXY's relay, or not at all. */
-  groqVia(): "key" | "relay" | "" {
-    return this.keys.groq ? "key" : this.relayUrl ? "relay" : "";
+  /** How Groq is reached: "key" when the visitor entered one, "" when not. Subclasses may add other routes. */
+  groqVia(): string {
+    return this.keys.groq ? "key" : "";
   }
-  /** Error/label id for Groq calls: "relay" when going through TAXXY's shared connection. */
-  groqLabel(): "groq" | "relay" {
-    return this.groqVia() === "relay" ? "relay" : "groq";
+  /** Provider id used for Groq in labels and error messages. */
+  groqLabel(): string {
+    return "groq";
+  }
+  /** Where Groq requests go when there's no visitor key (none in the base engine). */
+  protected groqEndpoint(): string | undefined {
+    return undefined;
   }
   private groq() {
-    return groqProvider(this.keys.groq, this.models.groq, this.deps.fetch, this.relayUrl || undefined);
+    return groqProvider(this.keys.groq, this.models.groq, this.deps.fetch, this.groqEndpoint());
   }
 
   /** Provider for one document, or null for the precomputed sample result. Never routes uploads to Gemini. */
@@ -274,8 +276,7 @@ export class Workspace {
   }
 
   providerOf(doc: DocState): string {
-    const g = this.groqVia() === "relay" ? "relay" : "groq";
-    return doc.origin === "upload" ? g : this.keys.gemini ? "gemini" : this.keys.groq ? "groq" : "";
+    return doc.origin === "upload" ? this.groqLabel() : this.keys.gemini ? "gemini" : this.keys.groq ? "groq" : "";
   }
 
   source(ref: string): (Source & { document_name: string }) | null {
@@ -301,7 +302,7 @@ export class Workspace {
   chatProviderId(): string {
     try {
       const id = this.chatProvider()?.id ?? "";
-      return id === "groq" && this.groqVia() === "relay" ? "relay" : id;
+      return id === "groq" ? this.groqLabel() : id;
     } catch {
       return "groq";
     }

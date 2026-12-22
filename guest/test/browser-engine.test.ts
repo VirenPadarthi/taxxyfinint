@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Workspace } from "../src/browser/engine.ts";
 import { toFriendly } from "../src/browser/errors.ts";
+import { RelayWorkspace, toFriendly as relayFriendly } from "../src/browser/relay.ts";
 import { builtinSamples } from "../src/core/samples.ts";
 import { sample } from "./helpers.ts";
 
@@ -27,6 +28,7 @@ const analysis = (ref: string, quote: string, value: string) => ({
   not_found: [],
   transcription: [],
 });
+const rws = (f: typeof fetch) => new RelayWorkspace({ fetch: f, samples: builtinSamples(), now: () => Date.UTC(2026, 11, 19) });
 const ws = (f: typeof fetch) => new Workspace({ fetch: f, samples: builtinSamples(), now: () => Date.UTC(2026, 11, 19) });
 const settle = async (w: Workspace) => {
   for (let i = 0; i < 100 && w.docs.some((d) => !["ready", "failed"].includes(d.status)); i++) await new Promise((r) => setTimeout(r, 5));
@@ -179,7 +181,8 @@ test("web search: needs Groq; topic screened; only the topic is sent; results se
   }
   const sent = JSON.stringify(calls[0].body);
   assert.ok(sent.includes("small business mileage rules") && !sent.includes("Northwind") && !sent.includes("3,344"));
-  assert.equal((calls[0].body as { model: string }).model, "groq/compound-mini");
+  assert.equal((calls[0].body as { model: string }).model, "openai/gpt-oss-120b");
+  assert.deepEqual((calls[0].body as { tools: unknown }).tools, [{ type: "browser_search" }]);
 });
 
 test("export works offline from memory; wipe aborts in-flight work and clears documents, chat, results and keys", async () => {
@@ -215,11 +218,11 @@ const RELAY = "https://taxxy.example.lovable.app/api/guest-ai";
 
 test("shared connection: with no key, uploads, chat and questions go to the relay with no credentials; samples stay precomputed", async () => {
   const { f, calls } = net((c) =>
-    c.body.model === "groq/compound-mini"
+    c.body.tools
       ? Response.json({ choices: [{ message: { content: "Google announced X. [Reuters](https://www.reuters.com/a)", executed_tools: [{ search_results: { results: [{ title: "Google news", url: "https://news.example/g", content: "snippet", published_date: "2026-12-20" }] } }] } }] })
       : groqJson(analysis("A1", "Total: $5.00", "$5.00")),
   );
-  const w = ws(f);
+  const w = rws(f);
   w.relayUrl = RELAY;
   assert.equal(w.groqVia(), "relay");
   await w.addSample("invoice-pdf");
@@ -245,7 +248,7 @@ test("shared connection: with no key, uploads, chat and questions go to the rela
 
 test("a personal Groq key always bypasses the relay", async () => {
   const { f, calls } = net(() => groqJson(analysis("A1", "Total: $5.00", "$5.00")));
-  const w = ws(f);
+  const w = rws(f);
   w.relayUrl = RELAY;
   w.keys.groq = "gsk-own";
   await w.addFile("a.txt", new TextEncoder().encode("Total: $5.00\n"));
@@ -256,21 +259,33 @@ test("a personal Groq key always bypasses the relay", async () => {
 
 test("general questions: amounts are allowed, identifiers and document values are not; relay errors read as TAXXY's, not the visitor's key", async () => {
   const { f, calls } = net(() => Response.json({ error: { message: "busy" } }, { status: 429 }));
-  const w = ws(f);
+  const w = rws(f);
   w.relayUrl = RELAY;
   const blocked = await w.search("is account 4111 1111 1111 1111 safe", "ask");
   assert.equal(blocked.blocked, true);
   assert.equal(calls.length, 0);
   await assert.rejects(w.search("Do I owe tax on a $600 side gig?", "ask"), (e) => {
-    const fe = toFriendly(e, w.groqLabel());
+    const fe = relayFriendly(e, w.groqLabel());
     assert.equal(fe.code, "provider_rate_limited");
     assert.match(fe.title, /TAXXY is busy/);
     assert.equal(fe.retryable, true);
     return true;
   });
   assert.equal(calls.length, 1);
-  assert.match(toFriendly(Object.assign(new (await import("../src/core/providers/types.ts")).ProviderError("provider_auth", false, false, 503)), "relay").message, /isn't anything you did/);
+  assert.match(relayFriendly(Object.assign(new (await import("../src/core/providers/types.ts")).ProviderError("provider_auth", false, false, 503)), "relay").message, /isn't anything you did/);
   // Without a relay or key, questions explain what's needed.
   const none = ws(f);
   await assert.rejects(none.search("news on Google", "ask"), (e) => toFriendly(e).code === "needs_groq_for_search");
+});
+
+test("the base engine (GitHub Pages) has no relay: without a key, uploads, chat and search need the visitor's key", async () => {
+  const { f, calls } = net(() => groqJson(analysis("A1", "Total: $5.00", "$5.00")));
+  const w = ws(f) as Workspace & { relayUrl?: string };
+  assert.equal("relayUrl" in w, false);
+  assert.equal(w.groqVia(), "");
+  await w.addFile("a.txt", new TextEncoder().encode("Total: $5.00\n"));
+  await settle(w);
+  assert.equal(toFriendly(w.docs[0].error, w.groqLabel()).code, "needs_groq_key");
+  await assert.rejects(w.search("news on Google", "ask"), (e) => toFriendly(e).code === "needs_groq_for_search");
+  assert.equal(calls.length, 0);
 });

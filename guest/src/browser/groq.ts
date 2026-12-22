@@ -29,14 +29,14 @@ export interface GroqModels {
 export const DEFAULT_GROQ_MODELS: GroqModels = {
   text: "openai/gpt-oss-120b",
   vision: "qwen/qwen3.8-27b",
-  search: "groq/compound-mini",
+  search: "openai/gpt-oss-120b",
 };
 
 interface ChatCompletion {
   choices?: {
     message?: {
       content?: string | null;
-      executed_tools?: { search_results?: { results?: { title?: string; url?: string; content?: string; published_date?: string }[] } }[];
+      executed_tools?: { output?: unknown; search_results?: { results?: { title?: string; url?: string; content?: string; published_date?: string }[] } }[];
     };
     delta?: { content?: string | null };
   }[];
@@ -147,6 +147,10 @@ export function groqProvider(apiKey: string, models: GroqModels, fetchImpl: type
             },
           ],
           temperature: 0.2,
+          // Groq's built-in web search for GPT-OSS models (the older groq/compound models were retired in 2026).
+          tools: [{ type: "browser_search" }],
+          tool_choice: "required",
+          reasoning_effort: "low",
         },
         signal,
       );
@@ -161,14 +165,34 @@ export function groqProvider(apiKey: string, models: GroqModels, fetchImpl: type
           results.push({ title: r.title ?? r.url, url: r.url, snippet: (r.content ?? "").slice(0, 500), date: r.published_date ?? null, source: "" });
         }
       }
-      // Fall back to links cited in the answer text.
+      // Links cited in the answer text.
       for (const m of (msg?.content ?? "").matchAll(/\[([^\]]{1,200})\]\((https?:\/\/[^)\s]+)\)/g)) {
         if (!seen.has(m[2])) {
           seen.add(m[2]);
           results.push({ title: m[1], url: m[2], snippet: "", date: null, source: "" });
         }
       }
-      const summary = (msg?.content ?? "").replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, "$1").slice(0, kind === "ask" ? 4000 : 1500);
+      // Browser search returns its pages as text in executed_tools[].output: pick out the URLs (with a nearby title if any).
+      for (const tool of msg?.executed_tools ?? []) {
+        const out = typeof tool.output === "string" ? tool.output : "";
+        for (const m of out.matchAll(/(?:【\d+†([^†】\n]{1,200})†[^】]*】\s*|^\s*(?:Title:\s*)?([^\n]{3,200})\n)?[^\S\n]*(?:URL:\s*)?(https?:\/\/[^\s)\]】"'<>]+)/gm)) {
+          const url = m[3].replace(/[.,;]+$/, "");
+          if (seen.has(url)) continue;
+          seen.add(url);
+          results.push({ title: (m[1] ?? m[2] ?? "").replace(/【[^】]*】/g, "").trim() || url, url, snippet: "", date: null, source: "" });
+        }
+      }
+      // Bare URLs in the answer, last.
+      for (const m of (msg?.content ?? "").matchAll(/https?:\/\/[^\s)\]】"'<>]+/g)) {
+        const url = m[0].replace(/[.,;]+$/, "");
+        if (seen.has(url)) continue;
+        seen.add(url);
+        results.push({ title: url, url, snippet: "", date: null, source: "" });
+      }
+      const summary = (msg?.content ?? "")
+        .replace(/【[^】]*】/g, "")
+        .replace(/\[([^\]]+)\]\((https?:[^)]+)\)/g, "$1")
+        .slice(0, kind === "ask" ? 4000 : 1500);
       return { results: results.slice(0, 8), usage: { ...usage(body), requests: 1 }, summary } as { results: WebResult[]; usage: { inTokens: number; outTokens: number; requests: number }; summary: string };
     },
   };
