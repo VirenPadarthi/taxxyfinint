@@ -1,0 +1,32 @@
+# Temporary: live provider + package probe for the PDF/OCR/news work. Removed before merge.
+name: Probe
+on:
+  push:
+    branches: [fix-pdf-ocr-news]
+    paths: [".github/workflows/probe.yml"]
+permissions: { contents: read }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: GDELT live request (headers + first articles)
+        run: |
+          set +e
+          for i in 1 2 3; do
+            curl -sS -D h.txt -o g.json -H "Origin: https://virenpadarthi.github.io" "https://api.gdeltproject.org/api/v2/doc/doc?query=google%20sourcelang:english&mode=artlist&format=json&maxrecords=5&timespan=3d&sort=hybridrel"
+            head -c 300 g.json; echo
+            grep -qi '"articles"' g.json && break; sleep 8
+          done
+          echo "--- headers"; cat h.txt
+          python3 -c "import json;d=json.load(open('g.json'));[print(a.get('seendate'),a.get('domain'),a.get('title')[:90]) for a in d.get('articles',[])]; print('keys:', list(d['articles'][0].keys()) if d.get('articles') else None)"
+      - name: Wikipedia live request (headers)
+        run: |
+          curl -sS -D w.txt -o w.json -H "Origin: https://virenpadarthi.github.io" "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=Google&srlimit=1&format=json&origin=*"
+          grep -i "access-control\|HTTP/" w.txt; head -c 300 w.json; echo
+          curl -sS -D s.txt -o s.json -H "Origin: https://virenpadarthi.github.io" "https://en.wikipedia.org/api/rest_v1/page/summary/Google"
+          grep -i "access-control\|HTTP/" s.txt; python3 -c "import json;d=json.load(open('s.json'));print(d.get('title'), d.get('content_urls',{}).get('desktop',{}).get('page')); print(d.get('extract','')[:200])"
+      - name: OCR + PDF packages (exact files)
+        run: |
+          mkdir p && cd p && npm init -y >/dev/null && npm install --no-audit --no-fund tesseract.js@7 @tesseract.js-data/eng@1 pdfjs-dist@6.2.108 >/dev/null 2>&1; echo "exit $?"
+          for d in tesseract.js tesseract.js-core @tesseract.js-data/eng pdfjs-dist; do echo "== $d $(node -p "require('./node_modules/$d/package.json').version" 2>/dev/null)"; done
+          ls node_modules/tesseract.js/dist; ls node_modules/tesseract.js-core | head -40; find node_modules/@tesseract.js-data/eng -type f | head; ls -la node_modules/pdfjs-dist/build | head -20
