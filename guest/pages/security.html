@@ -18,7 +18,7 @@
       <ul>
         <li>A static website on GitHub Pages: no TAXXY server, database, accounts or API keys exist to be breached.</li>
         <li>Documents are parsed and OCR'd in the browser. PDF reading (pdf.js) and OCR (Tesseract) are served from this site, not a CDN, and run with JavaScript evaluation disabled in pdf.js.</li>
-        <li>A Content Security Policy only allows scripts from this site and network requests to this site, the GDELT news index and Wikipedia. No third-party scripts, analytics or fonts.</li>
+        <li>A Content Security Policy only allows scripts from this site and network requests to this site, the GDELT news index, Hacker News search and Wikipedia. No third-party scripts, analytics or fonts.</li>
         <li>Uploads are checked by their contents, not their names. PDFs with scripts, attachments or encryption, renamed files, macro workbooks and oversized files are refused with a specific message. Spreadsheets are parsed with limits against zip bombs and external entities.</li>
         <li>Nothing is written to browser storage; ending the session clears memory and stops the OCR engine. The site refuses to run inside another site's frame.</li>
         <li>Every build is tested in a real browser, and checked to contain no API keys, before it is published by GitHub Actions.</li>
