@@ -673,7 +673,7 @@ function NewsCard({ answer }: { answer: Engine.NewsAnswer }) {
       {answer.community.length ? (
         <div className="mt-6">
           <p className="text-[0.6875rem] font-medium uppercase tracking-[0.18em] text-muted-foreground">
-            Recently shared on Hacker News · past {answer.windowDays} days · {answer.community.length}
+            Recently shared on Hacker News · past {answer.windowDays} days · {answer.community.length} · titles as posted there
           </p>
           <ol className="mt-3 space-y-2">
             {answer.community.map((r) => (
@@ -684,7 +684,7 @@ function NewsCard({ answer }: { answer: Engine.NewsAnswer }) {
                 <span className="mt-1 flex flex-wrap items-center gap-x-2 text-[0.75rem] text-muted-foreground">
                   <Globe className="h-3 w-3" strokeWidth={1.7} />
                   <span>{r.domain}</span>
-                  <span>· {when(r.date)}</span>
+                  <span>· shared on Hacker News {when(r.date)}</span>
                   <span>
                     ·{" "}
                     <a href={r.discussion} target="_blank" rel="noopener noreferrer nofollow" className="underline underline-offset-2">
@@ -1063,8 +1063,8 @@ function DocChat({ lib, ws, openSource }: { lib: Lib; ws: Engine.Workspace; open
                 ))}
               </div>
             ) : null}
-            {m.result_source === "precomputed" ? <p className="mt-2 text-[0.6875rem] text-muted-foreground">Stored example answer (labelled)</p> : null}
-            {m.result_source === "local" ? <p className="mt-2 text-[0.6875rem] text-muted-foreground">Found by searching your document · no AI</p> : null}
+            {m.role === "assistant" && m.result_source === "precomputed" ? <p className="mt-2 text-[0.6875rem] text-muted-foreground">Stored example answer (labelled)</p> : null}
+            {m.role === "assistant" && m.result_source === "local" ? <p className="mt-2 text-[0.6875rem] text-muted-foreground">Found by searching your document · no AI</p> : null}
           </Bubble>
         ))}
         {streaming !== null ? (
