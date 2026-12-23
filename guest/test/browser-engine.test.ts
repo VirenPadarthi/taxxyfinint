@@ -5,7 +5,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Workspace } from "../src/browser/engine.ts";
 import { toFriendly } from "../src/browser/errors.ts";
-import { RelayWorkspace, toFriendly as relayFriendly } from "../src/browser/relay.ts";
 import { builtinSamples } from "../src/core/samples.ts";
 import { sample } from "./helpers.ts";
 
@@ -28,13 +27,12 @@ const analysis = (ref: string, quote: string, value: string) => ({
   not_found: [],
   transcription: [],
 });
-const rws = (f: typeof fetch) => new RelayWorkspace({ fetch: f, samples: builtinSamples(), now: () => Date.UTC(2026, 11, 19) });
 const ws = (f: typeof fetch) => new Workspace({ fetch: f, samples: builtinSamples(), now: () => Date.UTC(2026, 11, 19) });
 const settle = async (w: Workspace) => {
   for (let i = 0; i < 100 && w.docs.some((d) => !["ready", "failed"].includes(d.status)); i++) await new Promise((r) => setTimeout(r, 5));
 };
 
-test("no keys: samples get labelled precomputed results; uploads are checked but refused with a 'needs Groq key' error", async () => {
+test("no keys: samples get labelled precomputed results; uploads are read locally (never refused for lack of a key)", async () => {
   const { f, calls } = net(() => assert.fail("no network without keys"));
   const w = ws(f);
   await w.addSample("pnl-xlsx");
@@ -43,10 +41,11 @@ test("no keys: samples get labelled precomputed results; uploads are checked but
   assert.equal(w.docs[0].status, "ready");
   assert.equal(w.docs[0].resultSource, "precomputed");
   assert.ok(w.docs[0].fields.every((x) => x.verification !== "quote_not_found"));
-  assert.equal(w.docs[1].status, "failed");
-  const fe = toFriendly(w.docs[1].error, "groq");
-  assert.equal(fe.code, "needs_groq_key");
-  assert.match(fe.title, /Groq key/);
+  assert.equal(w.docs[1].status, "ready");
+  assert.equal(w.docs[1].resultSource, "local");
+  const rent = w.docs[1].fields.find((x) => x.value === "1200.00");
+  assert.ok(rent, "the amount is read from the file");
+  assert.equal(rent.verification, "found_in_parsed_text");
   assert.equal(calls.length, 0);
 });
 
@@ -214,78 +213,22 @@ test("export works offline from memory; wipe aborts in-flight work and clears do
   assert.throws(() => w.exportReport("csv"), /nothing_to_export/);
 });
 
-const RELAY = "https://taxxy.example.lovable.app/api/guest-ai";
-
-test("shared connection: with no key, uploads, chat and questions go to the relay with no credentials; samples stay precomputed", async () => {
-  const { f, calls } = net((c) =>
-    c.body.tools
-      ? Response.json({ choices: [{ message: { content: "Google announced X. [Reuters](https://www.reuters.com/a)", executed_tools: [{ search_results: { results: [{ title: "Google news", url: "https://news.example/g", content: "snippet", published_date: "2026-12-20" }] } }] } }] })
-      : groqJson(analysis("A1", "Total: $5.00", "$5.00")),
-  );
-  const w = rws(f);
-  w.relayUrl = RELAY;
-  assert.equal(w.groqVia(), "relay");
-  await w.addSample("invoice-pdf");
-  await settle(w);
-  assert.equal(w.docs[0].resultSource, "precomputed");
-  assert.equal(calls.length, 0, "samples don't spend the shared quota");
-  await w.addFile("a.txt", new TextEncoder().encode("Total: $5.00\n"));
-  await settle(w);
-  assert.equal(w.docs[1].status, "ready");
-  assert.equal(calls[0].url, RELAY);
-  assert.equal(calls[0].headers.Authorization, undefined);
-  assert.equal(w.providerOf(w.docs[1]), "relay");
-  const out = await w.search("What's the latest news on Google?", "ask");
-  assert.equal(out.blocked, false);
-  if (!out.blocked) {
-    assert.match(out.summary, /Google announced X/);
-    assert.deepEqual(out.results.map((r) => r.url).sort(), ["https://news.example/g", "https://www.reuters.com/a"]);
-  }
-  const last = calls[calls.length - 1];
-  assert.equal(last.url, RELAY);
-  assert.match(String((last.body.messages as { content: string }[])[0].content), /Question: What's the latest news on Google\?/);
-});
-
-test("a personal Groq key always bypasses the relay", async () => {
-  const { f, calls } = net(() => groqJson(analysis("A1", "Total: $5.00", "$5.00")));
-  const w = rws(f);
-  w.relayUrl = RELAY;
-  w.keys.groq = "gsk-own";
-  await w.addFile("a.txt", new TextEncoder().encode("Total: $5.00\n"));
-  await settle(w);
-  assert.equal(calls[0].url, "https://api.groq.com/openai/v1/chat/completions");
-  assert.equal(calls[0].headers.Authorization, "Bearer gsk-own");
-});
-
-test("general questions: amounts are allowed, identifiers and document values are not; relay errors read as TAXXY's, not the visitor's key", async () => {
-  const { f, calls } = net(() => Response.json({ error: { message: "busy" } }, { status: 429 }));
-  const w = rws(f);
-  w.relayUrl = RELAY;
-  const blocked = await w.search("is account 4111 1111 1111 1111 safe", "ask");
-  assert.equal(blocked.blocked, true);
-  assert.equal(calls.length, 0);
-  await assert.rejects(w.search("Do I owe tax on a $600 side gig?", "ask"), (e) => {
-    const fe = relayFriendly(e, w.groqLabel());
-    assert.equal(fe.code, "provider_rate_limited");
-    assert.match(fe.title, /TAXXY is busy/);
-    assert.equal(fe.retryable, true);
-    return true;
-  });
-  assert.equal(calls.length, 1);
-  assert.match(relayFriendly(Object.assign(new (await import("../src/core/providers/types.ts")).ProviderError("provider_auth", false, false, 503)), "relay").message, /isn't anything you did/);
-  // Without a relay or key, questions explain what's needed.
-  const none = ws(f);
-  await assert.rejects(none.search("news on Google", "ask"), (e) => toFriendly(e).code === "needs_groq_for_search");
-});
-
-test("the base engine (GitHub Pages) has no relay: without a key, uploads, chat and search need the visitor's key", async () => {
-  const { f, calls } = net(() => groqJson(analysis("A1", "Total: $5.00", "$5.00")));
+test("the base engine (GitHub Pages) has no relay and needs no key: uploads read locally, chat searches the document, no network", async () => {
+  const { f, calls } = net(() => assert.fail("no AI network calls without keys"));
   const w = ws(f) as Workspace & { relayUrl?: string };
   assert.equal("relayUrl" in w, false);
   assert.equal(w.groqVia(), "");
-  await w.addFile("a.txt", new TextEncoder().encode("Total: $5.00\n"));
+  await w.addFile("a.txt", new TextEncoder().encode("Invoice total: $1,333.32\nPayment due: 2026-12-02\n"));
   await settle(w);
-  assert.equal(toFriendly(w.docs[0].error, w.groqLabel()).code, "needs_groq_key");
-  await assert.rejects(w.search("news on Google", "ask"), (e) => toFriendly(e).code === "needs_groq_for_search");
+  assert.equal(w.docs[0].status, "ready");
+  const total = w.docs[0].fields.find((x) => x.value === "$1,333.32");
+  assert.equal(total?.label, "Invoice total");
+  assert.equal(total?.verification, "found_in_parsed_text");
+  const a = await w.ask("What is the invoice total?", () => {});
+  assert.equal(a.result_source, "local");
+  assert.match(a.content, /Invoice total: \$1,333\.32/);
+  assert.deepEqual(a.citations, [w.docs[0].sources[0].ref]);
+  const none = await w.ask("What is the shipping carrier?", () => {});
+  assert.match(none.content, /couldn't find that/);
   assert.equal(calls.length, 0);
 });

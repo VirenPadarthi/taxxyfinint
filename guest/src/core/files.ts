@@ -19,7 +19,10 @@ export interface Detected {
 export interface SourceSegment {
   label: string;
   text: string;
-  origin: "parsed";
+  /** "parsed": read from the file's own text. "ocr": recognised from a page image. */
+  origin: "parsed" | "ocr";
+  /** OCR only: confidence 0–100 per line of `text`. */
+  lineConfidence?: number[];
 }
 
 export const SUPPORTED_SUMMARY = [
@@ -87,7 +90,7 @@ export async function detectAndValidate(name: string, bytes: Uint8Array, cfg: Co
 
   if (startsWith(bytes, [0x25, 0x50, 0x44, 0x46, 0x2d])) {
     if (ext !== "pdf") throw reject("extension_mismatch", "The file's contents don't match its extension.");
-    const { pageCount } = inspectPdf(bytes, cfg.maxPdfPages);
+    const { pageCount } = await inspectPdf(bytes, cfg.maxPdfPages);
     return { kind: "pdf", mime: "application/pdf", pageCount };
   }
   const png = startsWith(bytes, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -123,6 +126,13 @@ export async function detectAndValidate(name: string, bytes: Uint8Array, cfg: Co
       return { kind: "csv", mime: "text/csv" };
     }
     return { kind: "text", mime: "text/plain" };
+  }
+  const named: Record<string, string> = { pdf: "PDF", png: "PNG image", jpg: "JPEG image", jpeg: "JPEG image", webp: "WebP image", xlsx: "Excel workbook" };
+  if (named[ext]) {
+    throw reject("unsupported_type", `This file is named .${ext} but isn't a valid ${named[ext]}. It may be damaged, or a different kind of file renamed. Open it on your device and save or export it again.`);
+  }
+  if (["doc", "docx", "xls", "xlsm", "heic", "heif", "tif", "tiff", "zip", "pages", "numbers"].includes(ext)) {
+    throw reject("unsupported_type", `.${ext} files aren't supported. Save or export it as PDF, XLSX, CSV, PNG or JPEG and try again.`);
   }
   throw reject(
     "unsupported_type",

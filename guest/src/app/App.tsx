@@ -1,71 +1,45 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useReducer, useRef, useState, type ReactNode } from "react";
-import {
-  CircleAlert,
-  Download,
-  FileText,
-  Globe,
-  Lock,
-  RotateCw,
-  Send,
-  Sparkles,
-  Upload,
-  X,
-} from "lucide-react";
+import { CircleAlert, Clock, Download, FileText, Globe, Lock, RotateCw, ScanText, Send, Sparkles, Upload, X } from "lucide-react";
 import { Atmosphere } from "@/components/Atmosphere";
 import { Button, Card } from "@/components/kit";
-import { LegalLinks } from "@/components/LegalPage";
 import { cn } from "@/lib/utils";
-import type * as Engine from "@/lib/taxxy-engine/engine";
+import * as lib from "./lib.ts";
+import type * as Engine from "./lib.ts";
 
 /*
- * "Try TAXXY" — the no-account workspace.
- * Everything lives in this tab's memory (the engine in src/lib/taxxy-engine). Documents and
- * questions go to Groq through /api/guest-ai, which holds the API key server-side.
- * Nothing is written to the database, storage, cookies or localStorage.
+ * TAXXY workspace for the static GitHub Pages site. No account, no API key, no server:
+ * files are read in the browser (text layer + OCR), and only the topic of an "Ask anything"
+ * question goes out (to the GDELT news index and Wikipedia). Nothing is written to storage,
+ * cookies or localStorage; ending the session or closing the tab erases everything.
  */
 
-const RELAY_PATH = "/api/guest-ai";
 const IDLE_MS = 15 * 60_000;
 const MAX_MS = 60 * 60_000;
 const WARN_MS = 2 * 60_000;
 
-export const Route = createFileRoute("/try")({
-  head: () => ({
-    meta: [
-      { title: "Try TAXXY — no account needed" },
-      {
-        name: "description",
-        content:
-          "Upload a financial document or ask a question. TAXXY breaks it into figures with sources and checks each one. No sign-up; the session is deleted when you're done.",
-      },
-      { property: "og:title", content: "Try TAXXY — no account needed" },
-      { name: "robots", content: "noindex" },
-    ],
-  }),
-  component: TryPage,
-});
-
-type Lib = typeof import("@/lib/taxxy-engine/engine");
+type Lib = typeof lib;
 type View = { kind: "ask" } | { kind: "doc"; id: string };
 
-function TryPage() {
-  const [lib, setLib] = useState<Lib | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+/** Plain link (the site has no client-side router). */
+function Link({ to, className, children }: { to: string; className?: string; children: ReactNode }) {
+  return (
+    <a href={to} className={className}>
+      {children}
+    </a>
+  );
+}
+
+export function TryPage() {
   const [ws, setWs] = useState<Engine.Workspace | null>(null);
   const [ended, setEnded] = useState<null | "user" | "idle" | "max">(null);
-
-  useEffect(() => {
-    import("@/lib/taxxy-engine/engine")
-      .then(setLib)
-      .catch(() => setLoadError("TAXXY couldn't load in this browser. Refresh the page to try again."));
-  }, []);
 
   const end = useCallback(
     (why: "user" | "idle" | "max") => {
       ws?.wipe();
+      void lib.stopReader();
       setWs(null);
       setEnded(why);
+      window.scrollTo({ top: 0 });
     },
     [ws],
   );
@@ -75,20 +49,15 @@ function TryPage() {
       <Atmosphere />
       <TopBar ws={ws} onEnd={end} />
       <main id="main" className="mx-auto w-full max-w-7xl px-4 pb-16 sm:px-6">
-        {loadError ? (
-          <Notice tone="bad" title="Something didn't load">
-            {loadError}
-          </Notice>
-        ) : ws && lib ? (
+        {ws ? (
           <WorkspaceView lib={lib} ws={ws} />
         ) : (
           <Intro
-            ready={Boolean(lib)}
+            ready
             ended={ended}
             onStart={() => {
-              if (!lib) return;
               setEnded(null);
-              setWs(lib.createWorkspace(RELAY_PATH));
+              setWs(lib.createWorkspace());
             }}
           />
         )}
@@ -154,10 +123,8 @@ function TopBar({ ws, onEnd }: { ws: Engine.Workspace | null; onEnd: (why: "user
             </Button>
           </>
         ) : (
-          <Link to="/auth" className="ml-auto">
-            <Button variant="ghost" size="sm">
-              Sign in
-            </Button>
+          <Link to="privacy.html" className="ml-auto text-[0.8125rem] text-muted-foreground hover:text-foreground">
+            How your data is handled
           </Link>
         )}
       </div>
@@ -201,24 +168,25 @@ function Intro({ ready, ended, onStart }: { ready: boolean; ended: null | "user"
         <span className="text-muted-foreground">Then make it disappear.</span>
       </h1>
       <p className="rise mt-6 max-w-2xl text-lg leading-relaxed text-muted-foreground" style={{ animationDelay: "160ms" }}>
-        Upload an invoice, statement, workbook or receipt and TAXXY pulls out every figure, shows where each one came from and
-        double-checks it. Or just ask a question, like the latest news on a company.
+        Upload an invoice, statement, workbook, scan or receipt photo and TAXXY reads it in your browser, pulls out the figures
+        and shows exactly where each one came from. Or ask about the latest news on a company. No sign-up, no API key.
       </p>
 
       <Card className="rise mt-10 p-6 sm:p-8" style={{ animationDelay: "240ms" }}>
         <ul className="grid gap-4 text-[0.875rem] leading-relaxed text-muted-foreground sm:grid-cols-2">
-          <Point title="Nothing is saved">
-            Your files stay in this tab's memory. No account, no database, no cookies.
+          <Point title="Your files never leave this device">
+            PDFs, scans, photos and spreadsheets are read inside this browser tab, including text recognition (OCR). No upload
+            to a server, no account, no cookies.
           </Point>
           <Point title="Deleted when you're done">
-            End the session, close the tab, stay idle 15 minutes, or reach 60 minutes, and it's all gone.
+            End the session, close or reload the tab, stay idle 15 minutes, or reach 60 minutes, and it's all gone.
           </Point>
-          <Point title="Read by Groq">
-            Document text (or the photo) and your questions go through TAXXY's relay to Groq, the AI service. The relay doesn't
-            store or log them.
+          <Point title="News questions go to public sources">
+            For “Ask anything”, only the topic of your question is sent to the GDELT news index and Wikipedia. Never your
+            documents.
           </Point>
-          <Point title="Checked, not guessed">
-            Each figure links to its source, and TAXXY re-checks quotes and recalculates totals itself.
+          <Point title="Read, not guessed">
+            Every figure is copied from the file with a link to its page, sheet or row. Unclear OCR readings are marked.
           </Point>
         </ul>
         <label className="mt-7 flex cursor-pointer items-start gap-3 text-sm">
@@ -229,9 +197,13 @@ function Intro({ ready, ended, onStart }: { ready: boolean; ended: null | "user"
             onChange={(e) => setAgreed(e.target.checked)}
           />
           <span>
-            I understand how this session works and what is sent where (
-            <Link to="/privacy" className="underline underline-offset-2">
-              privacy
+            I'm 18 or older, I agree to the{" "}
+            <Link to="terms.html" className="underline underline-offset-2">
+              Terms
+            </Link>
+            , and I understand what stays on my device and what is sent where (
+            <Link to="privacy.html" className="underline underline-offset-2">
+              Privacy
             </Link>
             ).
           </span>
@@ -240,18 +212,24 @@ function Intro({ ready, ended, onStart }: { ready: boolean; ended: null | "user"
           <Button size="lg" disabled={!agreed || !ready} onClick={onStart}>
             {ready ? "Start a private session" : "Loading…"}
           </Button>
-          <Link to="/auth">
-            <Button size="lg" variant="ghost">
-              Sign in to save your work
-            </Button>
-          </Link>
         </div>
       </Card>
-      <p className="mt-6 text-xs text-muted-foreground">Informational tool — not tax, legal or financial advice.</p>
-      <div className="mt-8">
-        <LegalLinks />
-      </div>
+      <p className="mt-6 text-xs text-muted-foreground">
+        Informational tool — not tax, legal, accounting or financial advice. Check important figures against the original document.
+      </p>
+      <Footer />
     </section>
+  );
+}
+
+function Footer() {
+  return (
+    <nav aria-label="Legal" className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-[0.8125rem] text-muted-foreground">
+      <a href="privacy.html" className="hover:text-foreground">Privacy</a>
+      <a href="terms.html" className="hover:text-foreground">Terms</a>
+      <a href="security.html" className="hover:text-foreground">Security</a>
+      <a href="https://github.com/VirenPadarthi/taxxyfinint" className="hover:text-foreground">Source code</a>
+    </nav>
   );
 }
 
@@ -289,7 +267,7 @@ function WorkspaceView({ lib, ws }: { lib: Lib; ws: Engine.Workspace }) {
       </div>
       <div className="order-1 min-w-0 lg:order-2">
         {doc ? (
-          <DocumentView lib={lib} ws={ws} doc={doc} openSource={setSource} />
+          <DocumentView key={doc.id} lib={lib} ws={ws} doc={doc} openSource={setSource} />
         ) : (
           <AskAnything lib={lib} ws={ws} />
         )}
@@ -324,6 +302,15 @@ function Sidebar({ lib, ws, view, setView }: { lib: Lib; ws: Engine.Workspace; v
     setError(null);
     try {
       const doc = await ws.addSample(id);
+      show({ kind: "doc", id: doc.id });
+    } catch (e) {
+      setError(e);
+    }
+  }
+  async function addExample(file: string) {
+    setError(null);
+    try {
+      const doc = await lib.loadExample(ws, file);
       show({ kind: "doc", id: doc.id });
     } catch (e) {
       setError(e);
@@ -400,7 +387,7 @@ function Sidebar({ lib, ws, view, setView }: { lib: Lib; ws: Engine.Workspace; v
               Choose a file
             </Button>
             <p className="text-[0.6875rem] leading-relaxed text-muted-foreground">
-              PDF, photo, Excel, CSV or text · up to {Math.round(lib.LIMITS.maxFileBytes / 1048576)} MB · {remaining} left
+              PDF (text or scanned), photo, Excel, CSV or text · up to {Math.round(lib.LIMITS.maxFileBytes / 1048576)} MB · {remaining} left
             </p>
             <input
               ref={input}
@@ -426,7 +413,34 @@ function Sidebar({ lib, ws, view, setView }: { lib: Lib; ws: Engine.Workspace; v
       </div>
 
       <div>
-        <Label>Or try a sample</Label>
+        <Label>Or try an example file</Label>
+        <ul className="mt-2 space-y-1.5">
+          {lib.EXAMPLE_FILES.map((x) => {
+            const used = ws.docs.some((d) => d.name === x.file);
+            return (
+              <li key={x.file}>
+                <button
+                  type="button"
+                  disabled={used || remaining <= 0}
+                  onClick={() => void addExample(x.file)}
+                  className="w-full rounded-2xl px-3.5 py-2.5 text-left transition-colors duration-300 hover:bg-accent/60 disabled:opacity-45"
+                >
+                  <span className="block text-[0.8125rem] font-medium">{x.title}</span>
+                  <span className="block text-[0.6875rem] leading-relaxed text-muted-foreground">
+                    {x.file} · {x.note}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="mt-2 px-1 text-[0.6875rem] leading-relaxed text-muted-foreground">
+          Invented documents, read in your browser exactly like an upload.
+        </p>
+      </div>
+
+      <div>
+        <Label>Example results</Label>
         <ul className="mt-2 space-y-1.5">
           {lib.sampleList().map((s) => {
             const used = ws.docs.some((d) => d.sampleId === s.id);
@@ -446,7 +460,7 @@ function Sidebar({ lib, ws, view, setView }: { lib: Lib; ws: Engine.Workspace; v
           })}
         </ul>
         <p className="mt-2 px-1 text-[0.6875rem] leading-relaxed text-muted-foreground">
-          Invented documents. They show a stored example result, so they don't use the AI.
+          Invented documents with a stored, labelled example of a full AI breakdown.
         </p>
       </div>
     </Card>
@@ -459,13 +473,13 @@ function StatusLine({ doc }: { doc: Engine.DocState }) {
     parsing: ["Reading…", "bg-muted-foreground/50 animate-pulse"],
     analyzing: ["Analysing…", "bg-muted-foreground/60 animate-pulse"],
     ready: ["Ready", "bg-emerald-500/80"],
-    failed: ["Couldn't analyse", "bg-destructive"],
+    failed: ["Couldn't read", "bg-destructive"],
   };
   const [label, dot] = map[doc.status];
   return (
     <span className="mt-0.5 flex items-center gap-1.5 text-[0.6875rem] text-muted-foreground">
-      <span className={cn("h-1.5 w-1.5 rounded-full", dot)} />
-      {label}
+      <span className={cn("h-1.5 w-1.5 shrink-0 rounded-full", dot)} />
+      <span className="truncate">{doc.status === "parsing" && doc.progress ? doc.progress : label}</span>
     </span>
   );
 }
@@ -477,20 +491,21 @@ function Label({ children }: { children: ReactNode }) {
 /* ------------------------------------------------------------------ ask anything */
 
 const IDEAS = [
-  "What's the latest news on Google?",
-  "How do quarterly estimated taxes work?",
-  "What is a 1099-NEC?",
-  "What changed in US tax brackets this year?",
+  "What's the latest news about Google?",
+  "Latest news on the Federal Reserve",
+  "News about Nvidia",
+  "What's new with the IRS?",
 ];
 
 function AskAnything({ lib, ws }: { lib: Lib; ws: Engine.Workspace }) {
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState("");
   const [error, setError] = useState<unknown>(null);
   const [blocked, setBlocked] = useState<string[] | null>(null);
   const [asking, setAsking] = useState("");
   const last = useRef("");
-  const answers = ws.searches.filter((s) => s.kind === "ask").slice().reverse();
+  const answers = ws.news.slice().reverse();
 
   async function submit(text: string) {
     const question = text.trim().replace(/\s+/g, " ");
@@ -498,16 +513,18 @@ function AskAnything({ lib, ws }: { lib: Lib; ws: Engine.Workspace }) {
     last.current = question;
     setAsking(question);
     setBusy(true);
+    setStatus("Searching recent news…");
     setError(null);
     setBlocked(null);
     try {
-      const out = await ws.search(question, "ask");
+      const out = await ws.askNews(question, setStatus);
       if (out.blocked) setBlocked(out.reasons);
       else setQ("");
     } catch (e) {
       setError(e);
     } finally {
       setBusy(false);
+      setStatus("");
     }
   }
 
@@ -516,8 +533,8 @@ function AskAnything({ lib, ws }: { lib: Lib; ws: Engine.Workspace }) {
       <Card className="p-6 sm:p-8">
         <h1 className="metal-text text-3xl font-semibold tracking-[-0.028em] sm:text-4xl">Ask anything</h1>
         <p className="mt-2 max-w-xl text-[0.9375rem] leading-relaxed text-muted-foreground">
-          News, companies, markets or tax basics. Answers are searched on the web and come with sources. To work with a document,
-          add one on the left.
+          Get the latest news on a company, person or topic, with links to every article. To work with a document, add one on
+          the left.
         </p>
         <form
           className="mt-6"
@@ -542,7 +559,7 @@ function AskAnything({ lib, ws }: { lib: Lib; ws: Engine.Workspace }) {
                   void submit(q);
                 }
               }}
-              placeholder="e.g. What's the latest news on Google?"
+              placeholder="e.g. What's the latest news about Google?"
               className="min-h-[52px] flex-1 resize-none bg-transparent py-2 text-[0.9375rem] outline-none placeholder:text-muted-foreground/60"
             />
             <Button type="submit" disabled={busy || !q.trim()} aria-label="Ask">
@@ -567,8 +584,9 @@ function AskAnything({ lib, ws }: { lib: Lib; ws: Engine.Workspace }) {
             </button>
           ))}
         </div>
-        <p className="mt-5 text-xs text-muted-foreground">
-          Don't include account numbers or personal details. TAXXY blocks questions that look like they do.
+        <p className="mt-5 text-xs leading-relaxed text-muted-foreground">
+          Only the topic of your question is sent, to the GDELT news index and Wikipedia; never your documents. Questions that
+          look like they contain account numbers or other personal details are blocked.
         </p>
       </Card>
 
@@ -582,56 +600,85 @@ function AskAnything({ lib, ws }: { lib: Lib; ws: Engine.Workspace }) {
         </Notice>
       ) : null}
       {error ? (
-        <ErrorCard lib={lib} error={error} provider={ws.groqLabel()} onRetry={() => void submit(last.current)} onDismiss={() => setError(null)} />
+        <ErrorCard lib={lib} error={error} provider="" onRetry={() => void submit(last.current)} onDismiss={() => setError(null)} />
       ) : null}
-      {busy ? <ThinkingCard text={`Looking up “${asking}”…`} /> : null}
+      {busy ? <ThinkingCard text={`${status} (“${asking}”)`} /> : null}
 
       {answers.map((a) => (
-        <AnswerCard key={a.retrievedAt + a.topic} answer={a} />
+        <NewsCard key={a.retrievedAt + a.question} answer={a} />
       ))}
     </div>
   );
 }
 
-function AnswerCard({ answer }: { answer: Engine.WebSearch }) {
+function when(iso: string | null): string {
+  if (!iso) return "date not provided";
+  const d = new Date(iso);
+  const mins = Math.round((Date.now() - d.getTime()) / 60000);
+  const rel = mins < 60 ? `${Math.max(1, mins)} min ago` : mins < 48 * 60 ? `${Math.round(mins / 60)} h ago` : `${Math.round(mins / 1440)} days ago`;
+  return `${d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })} · ${rel}`;
+}
+
+function NewsCard({ answer }: { answer: Engine.NewsAnswer }) {
   return (
     <Card className="settle p-6 sm:p-7">
       <p className="text-[0.6875rem] font-medium uppercase tracking-[0.18em] text-muted-foreground">Question</p>
-      <h2 className="mt-1.5 text-lg font-medium tracking-tight">{answer.topic}</h2>
-      <div className="mt-4 space-y-3 text-[0.9375rem] leading-relaxed">
-        {answer.summary ? <Markdown text={answer.summary} /> : <p className="text-muted-foreground">No answer text came back.</p>}
-      </div>
-      {answer.results.length ? (
-        <div className="mt-6 border-t border-border/60 pt-5">
-          <p className="text-[0.6875rem] font-medium uppercase tracking-[0.18em] text-muted-foreground">
-            Sources · {answer.results.length}
+      <h2 className="mt-1.5 text-lg font-medium tracking-tight">{answer.question}</h2>
+
+      <div className="mt-5">
+        <p className="flex items-center gap-2 text-[0.6875rem] font-medium uppercase tracking-[0.18em] text-muted-foreground">
+          <Clock className="h-3.5 w-3.5" strokeWidth={1.7} />
+          Recent reporting · past {answer.windowDays} days · {answer.recent.length} article{answer.recent.length === 1 ? "" : "s"}
+        </p>
+        {answer.recent.length ? (
+          <>
+            <p className="mt-2 text-[0.9375rem] leading-relaxed">
+              The latest coverage of <strong className="font-medium">{answer.topic}</strong>, newest first. Headlines are shown as
+              published; open an article to read it.
+            </p>
+            <ol className="mt-4 space-y-2">
+              {answer.recent.map((r) => (
+                <li key={r.url}>
+                  <a
+                    href={r.url}
+                    target="_blank"
+                    rel="noopener noreferrer nofollow"
+                    className="metal-edge block rounded-2xl px-4 py-3 transition-colors hover:bg-accent/60"
+                  >
+                    <span className="block text-[0.9375rem] font-medium leading-snug">{r.title}</span>
+                    <span className="mt-1 flex flex-wrap items-center gap-x-2 text-[0.75rem] text-muted-foreground">
+                      <Globe className="h-3 w-3" strokeWidth={1.7} />
+                      <span>{r.domain}</span>
+                      <span>· {when(r.date)}</span>
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </>
+        ) : (
+          <p className="mt-3">
+            <Notice tone="warn" title="No recent articles found">
+              {answer.note}
+            </Notice>
           </p>
-          <ul className="mt-3 grid gap-2 sm:grid-cols-2">
-            {answer.results.slice(0, 8).map((r) => (
-              <li key={r.url}>
-                <a
-                  href={r.url}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                  className="metal-edge block h-full rounded-2xl px-3.5 py-3 transition-colors hover:bg-accent/60"
-                >
-                  <span className="flex items-center gap-2 text-[0.6875rem] text-muted-foreground">
-                    <Globe className="h-3 w-3" strokeWidth={1.7} />
-                    <span className="truncate">{r.source}</span>
-                    {r.date ? <span className="shrink-0">· {r.date}</span> : null}
-                  </span>
-                  <span className="mt-1 line-clamp-2 block text-[0.8125rem] font-medium">{r.title}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
+        )}
+      </div>
+
+      {answer.background ? (
+        <div className="mt-6 border-t border-border/60 pt-5">
+          <p className="text-[0.6875rem] font-medium uppercase tracking-[0.18em] text-muted-foreground">Background · Wikipedia (not news)</p>
+          <p className="mt-2 text-[0.875rem] leading-relaxed text-muted-foreground">{answer.background.extract}</p>
+          <a href={answer.background.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-[0.8125rem] underline underline-offset-2">
+            {answer.background.title} on Wikipedia
+          </a>
         </div>
-      ) : (
-        <p className="mt-5 text-xs text-muted-foreground">No linkable sources came back, so check this answer elsewhere before relying on it.</p>
-      )}
-      <p className="mt-5 text-[0.6875rem] text-muted-foreground">
-        AI-written from web results via Groq · {new Date(answer.retrievedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })} ·
-        Not tax, legal or financial advice.
+      ) : null}
+
+      <p className="mt-5 text-[0.6875rem] leading-relaxed text-muted-foreground">
+        Retrieved live {new Date(answer.retrievedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })} from the GDELT
+        Project news index{answer.background ? " and Wikipedia" : ""}. TAXXY lists headlines; it doesn't write or summarise them
+        with AI, and it doesn't vouch for any outlet. Not financial advice.
       </p>
     </Card>
   );
@@ -779,9 +826,19 @@ function DocumentView({
           <>
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <Chip tone={doc.resultSource === "precomputed" ? "neutral" : "ok"}>
-                {doc.resultSource === "precomputed" ? "Stored example result" : `Live · ${doc.model ?? "Groq"}`}
+                {doc.resultSource === "precomputed"
+                  ? "Stored example result (made earlier by AI, labelled)"
+                  : doc.resultSource === "local"
+                    ? "Read in your browser · no AI"
+                    : `Live · ${doc.model ?? "AI"}`}
               </Chip>
-              <Chip tone="neutral">Every figure re-checked by TAXXY</Chip>
+              {doc.textSource === "ocr" || doc.textSource === "mixed" ? (
+                <Chip tone="neutral">
+                  <ScanText className="mr-1 h-3 w-3" strokeWidth={1.8} />
+                  {doc.textSource === "ocr" ? "Text recognised by OCR" : "Text layer + OCR for scanned pages"}
+                </Chip>
+              ) : null}
+              <Chip tone="neutral">Every figure checked against the file</Chip>
             </div>
             {doc.summary ? <p className="mt-5 max-w-3xl text-[0.9375rem] leading-relaxed text-muted-foreground">{doc.summary}</p> : null}
             <div role="tablist" aria-label="Document views" className="mt-7 inline-flex rounded-full border border-border/80 bg-card/60 p-1">
@@ -813,7 +870,7 @@ function DocumentView({
       {doc.status === "failed" ? (
         <ErrorCard lib={lib} error={doc.error} provider={ws.providerOf(doc)} onRetry={() => ws.retry(doc.id)} />
       ) : doc.status !== "ready" ? (
-        <ThinkingCard text={doc.status === "analyzing" ? "Reading the figures and checking each one…" : "Opening the file…"} />
+        <ThinkingCard text={doc.progress ?? (doc.status === "analyzing" ? "Reading the figures and checking each one…" : "Opening the file…")} />
       ) : tab === "breakdown" ? (
         <Breakdown doc={doc} openSource={openSource} />
       ) : tab === "ask" ? (
@@ -827,6 +884,7 @@ function DocumentView({
 
 const CHECK_TONE: Record<Engine.Verification, "ok" | "warn" | "bad" | "neutral"> = {
   found_in_parsed_text: "ok",
+  found_in_ocr_text: "neutral",
   recomputed_ok: "ok",
   found_in_transcription: "neutral",
   interpretation: "neutral",
@@ -856,6 +914,7 @@ function Breakdown({ doc, openSource }: { doc: Engine.DocState; openSource: (ref
                   {f.note ? <p className="mt-0.5 text-xs text-muted-foreground">{f.note}</p> : null}
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                     <Chip tone={CHECK_TONE[f.verification]}>{f.verification_label}</Chip>
+                    {/low confidence/.test(f.note ?? "") ? <Chip tone="warn">Couldn't read confidently</Chip> : null}
                     {f.source_ref ? (
                       <button
                         type="button"
@@ -941,8 +1000,8 @@ function DocChat({ lib, ws, openSource }: { lib: Lib; ws: Engine.Workspace; open
   return (
     <Card className="p-6 sm:p-8">
       <p className="text-sm text-muted-foreground">
-        Answers come only from the documents in this session, with sources you can open.
-        {ws.hasUploads() ? " Because your own document is loaded, questions go to Groq." : ""}
+        Answers quote the documents in this session directly, found by searching their text in your browser (no AI). Open a
+        source to see the exact page, sheet or row.
       </p>
       <div className="mt-6 space-y-4" aria-live="polite">
         {ws.chat.map((m, i) => (
@@ -968,7 +1027,8 @@ function DocChat({ lib, ws, openSource }: { lib: Lib; ws: Engine.Workspace; open
                 ))}
               </div>
             ) : null}
-            {m.result_source === "precomputed" ? <p className="mt-2 text-[0.6875rem] text-muted-foreground">Stored example answer</p> : null}
+            {m.result_source === "precomputed" ? <p className="mt-2 text-[0.6875rem] text-muted-foreground">Stored example answer (labelled)</p> : null}
+            {m.result_source === "local" ? <p className="mt-2 text-[0.6875rem] text-muted-foreground">Found by searching your document · no AI</p> : null}
           </Bubble>
         ))}
         {streaming !== null ? (
@@ -1111,14 +1171,30 @@ function SourcePanel({ ws, refId, onClose }: { ws: Engine.Workspace; refId: stri
             {src?.origin === "model_transcription" ? (
               <p className="mt-1 text-xs text-muted-foreground">Text read from the image by the AI service, not by TAXXY.</p>
             ) : null}
+            {src?.origin === "ocr" ? (
+              <p className="mt-1 text-xs text-muted-foreground">Recognised from the page image by OCR in your browser. Highlighted lines were hard to read; check them against the original.</p>
+            ) : null}
           </div>
           <button ref={close} type="button" onClick={onClose} className="rounded-full p-2 text-muted-foreground hover:bg-accent hover:text-foreground" aria-label="Close">
             <X className="h-4 w-4" strokeWidth={1.8} />
           </button>
         </div>
-        <pre className="min-h-0 flex-1 overflow-auto whitespace-pre-wrap break-words px-6 py-5 font-mono text-[0.75rem] leading-[1.7] text-foreground/85">
-          {src?.text ?? "This source is no longer in the session."}
-        </pre>
+        <div className="min-h-0 flex-1 overflow-auto px-6 py-5 font-mono text-[0.75rem] leading-[1.7] text-foreground/85">
+          {src ? (
+            src.text.split("\n").map((line, i) => {
+              const c = src.lineConfidence?.[i];
+              const low = c !== undefined && c < 80;
+              return (
+                <p key={i} className={cn("whitespace-pre-wrap break-words", low && "rounded bg-amber-500/15 px-1")}>
+                  {line || "\u00a0"}
+                  {c !== undefined ? <span className={cn("ml-2 font-sans text-[0.625rem]", low ? "text-amber-800" : "text-muted-foreground")}>OCR {c}%</span> : null}
+                </p>
+              );
+            })
+          ) : (
+            <p>This source is no longer in the session.</p>
+          )}
+        </div>
       </aside>
     </div>
   );

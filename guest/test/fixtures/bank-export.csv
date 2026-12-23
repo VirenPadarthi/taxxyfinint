@@ -1,0 +1,5 @@
+Date,Description,Amount,Balance
+2026-10-01,Opening balance,,9000.00
+2026-10-05,Payroll,3120.00,12120.00
+2026-10-09,Rent,-1850.00,10270.00
+2026-10-31,Closing balance,,10270.00
