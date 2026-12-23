@@ -21,6 +21,17 @@ import { DISCLAIMER, renderReport, type ReportData } from "../core/export.ts";
 import { cleanText, normalizeForMatch } from "../core/util.ts";
 import { groqProvider, DEFAULT_GROQ_MODELS, type GroqModels } from "./groq.ts";
 import { localError } from "./errors.ts";
+import { localAnalysis, localAnswer } from "../core/local-analysis.ts";
+import type { SourceSegment } from "../core/files.ts";
+import { askNews, type NewsAnswer } from "./news.ts";
+
+/** Reads text from PDFs and images in the browser (text layer + OCR). Optional; Node tests use the built-in parsers. */
+export type Extractor = (
+  kind: DocKind,
+  bytes: Uint8Array,
+  progress: (message: string) => void,
+  signal: AbortSignal,
+) => Promise<{ segments: SourceSegment[]; pageCount?: number; sheetCount?: number } | null>;
 
 export const LIMITS = { documents: 5, chat: 30, searches: 20, maxFileBytes: 10 * 1024 * 1024, timeoutMs: 120_000 };
 const MAX_SEGMENTS = 150;
@@ -31,8 +42,9 @@ const PREFIXES = "ABCDEFGHJK";
 export interface Source {
   ref: string;
   label: string;
-  origin: "parsed" | "model_transcription";
+  origin: "parsed" | "ocr" | "model_transcription";
   text: string;
+  lineConfidence?: number[];
 }
 export interface FieldView extends AnalysisField {
   verification: Verification;
@@ -52,10 +64,13 @@ export interface DocState {
   error: unknown;
   docType: string | null;
   summary: string | null;
-  resultSource: "live" | "precomputed" | null;
+  /** live = AI service; precomputed = stored sample result; local = read directly from the file by TAXXY. */
+  resultSource: "live" | "precomputed" | "local" | null;
+  /** Progress text while reading (e.g. "OCR page 2 of 3 · 40%"). */
+  progress: string | null;
   provider: string | null;
   model: string | null;
-  textSource: "parsed" | "model_transcription" | "none" | null;
+  textSource: "parsed" | "ocr" | "mixed" | "model_transcription" | "none" | null;
   pageCount: number | null;
   sheetCount: number | null;
   fields: FieldView[];
@@ -66,7 +81,7 @@ export interface ChatMsg {
   role: "user" | "assistant";
   content: string;
   citations: string[];
-  result_source: "live" | "precomputed";
+  result_source: "live" | "precomputed" | "local";
   provider?: string;
 }
 export interface WebSearch {
@@ -82,12 +97,16 @@ export interface EngineDeps {
   fetch: typeof fetch;
   samples: SampleCatalog;
   now: () => number;
+  /** Browser text-layer + OCR reader for PDFs and images. */
+  extract?: Extractor;
 }
 
 export class Workspace {
   docs: DocState[] = [];
   chat: ChatMsg[] = [];
   searches: WebSearch[] = [];
+  /** Ask anything answers (live news + background), newest last. */
+  news: NewsAnswer[] = [];
   keys = { gemini: "", groq: "" };
   models: { gemini: string; groq: GroqModels } = { gemini: "gemini-3.6-flash", groq: { ...DEFAULT_GROQ_MODELS } };
   private deps: EngineDeps;
@@ -161,6 +180,7 @@ export class Workspace {
       docType: null,
       summary: null,
       resultSource: null,
+      progress: null,
       provider: null,
       model: null,
       textSource: null,
@@ -204,8 +224,8 @@ export class Workspace {
   /** Provider for one document, or null for the precomputed sample result. Never routes uploads to Gemini. */
   private providerForDoc(doc: DocState): DocumentProvider | null {
     if (doc.origin === "upload") {
-      if (!this.groqVia()) throw localError("needs_groq_key");
-      return this.groq();
+      // Own documents only ever go to Groq (when configured); otherwise TAXXY reads them locally.
+      return this.groqVia() ? this.groq() : null;
     }
     if (this.keys.gemini) return geminiProvider(this.keys.gemini, this.models.gemini, this.deps.fetch);
     if (this.keys.groq) return groqProvider(this.keys.groq, this.models.groq, this.deps.fetch);
@@ -217,7 +237,13 @@ export class Workspace {
     try {
       doc.status = "parsing";
       this.emit();
-      const { segments: raw, pageCount, sheetCount } = await extractSegments(doc.kind, doc.bytes, this.cfg);
+      const progress = (m: string) => {
+        doc.progress = m;
+        this.emit();
+      };
+      const custom = this.deps.extract && (doc.kind === "pdf" || doc.kind === "image") ? await this.deps.extract(doc.kind, doc.bytes, progress, ac.signal) : null;
+      const { segments: raw, pageCount, sheetCount } = custom ?? (await extractSegments(doc.kind, doc.bytes, this.cfg));
+      doc.progress = null;
       if (raw.length > MAX_SEGMENTS || raw.reduce((s, x) => s + x.text.length, 0) > MAX_SOURCE_CHARS) {
         throw new HttpError(422, "too_much_content", "This document has more content than TAXXY can cite in one session.");
       }
@@ -245,13 +271,18 @@ export class Workspace {
         doc.model = doc.kind === "image" && provider.id === "groq" ? this.models.groq.vision : provider.model;
       } else {
         const sample = doc.sampleId ? this.deps.samples.get(doc.sampleId) : undefined;
-        if (!sample) throw localError("needs_groq_key");
-        const p = rewriteRefs(sample.precomputed, doc.refPrefix) as RawAnalysis;
-        analysis = { ...p, transcription: p.transcription ?? [] };
-        doc.resultSource = "precomputed";
+        if (sample) {
+          const p = rewriteRefs(sample.precomputed, doc.refPrefix) as RawAnalysis;
+          analysis = { ...p, transcription: p.transcription ?? [] };
+          doc.resultSource = "precomputed";
+        } else {
+          // No AI service: read values straight from the parsed/OCR text. Never fails for lack of a key.
+          analysis = localAnalysis(segments, doc.kind === "image" ? "image" : doc.kind);
+          doc.resultSource = "local";
+        }
       }
       if (ac.signal.aborted) return;
-      const sources: Source[] = segments.map((s) => ({ ref: s.ref, label: s.label, origin: "parsed", text: s.text }));
+      const sources: Source[] = segments.map((s) => ({ ref: s.ref, label: s.label, origin: s.origin, text: s.text, ...(s.lineConfidence ? { lineConfidence: s.lineConfidence } : {}) }));
       if (segments.length === 0) {
         analysis.transcription.forEach((t, i) => sources.push({ ref: `${doc.refPrefix}${i + 1}`, label: `${t.label} (transcribed by provider)`, origin: "model_transcription", text: t.text }));
       }
@@ -264,11 +295,13 @@ export class Workspace {
       doc.gaps = analysis.not_found;
       doc.docType = analysis.doc_type;
       doc.summary = analysis.summary;
-      doc.textSource = segments.length ? "parsed" : analysis.transcription.length ? "model_transcription" : "none";
+      const ocr = segments.filter((s) => s.origin === "ocr").length;
+      doc.textSource = segments.length ? (ocr === 0 ? "parsed" : ocr === segments.length ? "ocr" : "mixed") : analysis.transcription.length ? "model_transcription" : "none";
       doc.status = "ready";
     } catch (e) {
       doc.status = "failed";
       doc.error = e;
+      doc.progress = null;
     } finally {
       this.done(ac);
       this.emit();
@@ -290,10 +323,7 @@ export class Workspace {
   // ------------------------------------------------------------ chat
 
   private chatProvider(): DocumentProvider | null {
-    if (this.hasUploads()) {
-      if (!this.groqVia()) throw localError("needs_groq_key");
-      return this.groq();
-    }
+    if (this.hasUploads()) return this.groqVia() ? this.groq() : null;
     if (this.keys.gemini) return geminiProvider(this.keys.gemini, this.models.gemini, this.deps.fetch);
     if (this.groqVia()) return this.groq();
     return null;
@@ -347,7 +377,17 @@ export class Workspace {
         .filter((d) => d.origin === "sample" && d.status === "ready")
         .flatMap((d) => (this.deps.samples.get(d.sampleId!)?.suggestedQuestions ?? []).map((q) => rewriteRefs(q, d.refPrefix)))
         .find((q) => q.question.toLowerCase() === message.toLowerCase());
-      if (!match) throw localError("live_chat_off", 503);
+      if (!match) {
+        // No AI service: answer by quoting the best-matching lines of the documents, with citations.
+        const sources = this.docs.filter((d) => d.status === "ready").flatMap((d) => d.sources.map((s) => ({ ...s, document_name: d.name })));
+        const out = localAnswer(message, sources);
+        this.chat.push({ role: "user", content: message, citations: [], result_source: "local" });
+        const a: ChatMsg = { role: "assistant", content: out.content, citations: out.citations.filter((c) => ctx.refs.has(c)), result_source: "local" };
+        onDelta(out.content);
+        this.chat.push(a);
+        this.emit();
+        return a;
+      }
       this.chat.push({ role: "user", content: message, citations: [], result_source: "precomputed" });
       const a: ChatMsg = { role: "assistant", content: match.answer, citations: match.citations.filter((c) => ctx.refs.has(c)), result_source: "precomputed" };
       onDelta(match.answer);
@@ -494,7 +534,30 @@ export class Workspace {
     this.docs = [];
     this.chat = [];
     this.searches = [];
+    this.news = [];
     this.keys = { gemini: "", groq: "" };
     this.emit();
+  }
+
+  /**
+   * Ask anything: live news (GDELT) and background (Wikipedia) for a question typed by the visitor.
+   * Never uses document text. Identifiers and values from loaded documents are blocked before sending.
+   */
+  async askNews(questionRaw: string, onWait: (m: string) => void = () => {}): Promise<{ blocked: true; reasons: string[] } | { blocked: false; answer: NewsAnswer }> {
+    const question = cleanText(questionRaw, 400).replace(/\s+/g, " ").trim();
+    if (question.length < 3) throw new HttpError(400, "bad_topic", "Type a question first, for example “What's the latest news about Google?”.");
+    if (this.news.length >= LIMITS.searches) throw new HttpError(429, "quota_exceeded", `This session has reached its limit of ${LIMITS.searches} questions. End the session to start fresh.`);
+    const reasons = this.screenTopic(question, "ask");
+    if (reasons.length) return { blocked: true, reasons };
+    const ac = this.controller();
+    try {
+      const answer = await askNews(question, this.deps.fetch, ac.signal, onWait, this.deps.now);
+      if (ac.signal.aborted) throw new HttpError(499, "cancelled", "The session ended.");
+      this.news.push(answer);
+      this.emit();
+      return { blocked: false, answer };
+    } finally {
+      this.done(ac);
+    }
   }
 }

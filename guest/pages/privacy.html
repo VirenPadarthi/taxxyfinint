@@ -10,40 +10,41 @@
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <header class="topbar"><div class="brand"><span class="logo" aria-hidden="true">T</span><span>TAXXY</span></div></header>
+    <header class="topbar"><a class="brand" href="./" style="text-decoration:none;color:inherit"><span class="logo" aria-hidden="true">T</span><span>TAXXY</span></a></header>
     <main class="legal">
       <h1>Privacy notice</h1>
-      <p class="notice warn">DRAFT — to be reviewed by a qualified attorney. Items in [BRACKETS] must be completed by the operator.</p>
+      <p class="notice warn">DRAFT — to be reviewed by a qualified attorney before relying on it. Items in [BRACKETS] must be completed by the operator.</p>
       <p><strong>Operator:</strong> [OPERATOR NAME], [CONTACT EMAIL]. <strong>Effective:</strong> [DATE].</p>
       <h2>The short version</h2>
       <ul>
-        <li>TAXXY is a website hosted on GitHub Pages. It has no database, no accounts, no cookies and no analytics.</li>
-        <li>Files you add are read inside your browser tab and kept only in that tab's memory. TAXXY never writes them to browser storage or to a database.</li>
-        <li>TAXXY has no server and no key of its own. Live AI only runs when you enter your own API key in Settings; it stays in this tab's memory for the session and is never saved or sent to the operator.</li>
-        <li>With your key, your browser sends content directly to that AI provider under your key and the provider's terms. Your own documents go only to Groq, never to Google Gemini.</li>
-        <li>Ending the session, closing or reloading the tab, leaving the page, 15 minutes of inactivity or 60 minutes in total removes everything from the tab's memory.</li>
+        <li>TAXXY collects nothing about you. There are no accounts, cookies, analytics, ads or trackers, and no TAXXY server or database.</li>
+        <li>Documents you add are read inside your browser tab, including text recognition (OCR) of scans and photos. They are not uploaded anywhere and are kept only in the tab's memory.</li>
+        <li>Only one thing leaves your browser because of something you do: when you use <em>Ask anything</em>, the topic of your question is sent to two public services to find news and background. Never your documents.</li>
+        <li>Everything is erased when you end the session, close or reload the tab, after 15 minutes without activity, or after 60 minutes. TAXXY keeps no copy.</li>
       </ul>
-      <h2>What is handled, and where</h2>
+      <h2>What goes where</h2>
       <table class="fields">
-        <thead><tr><th scope="col">What</th><th scope="col">Where it goes</th><th scope="col">How long</th></tr></thead>
+        <thead><tr><th>Data</th><th>Goes to</th><th>Kept by</th></tr></thead>
         <tbody>
-          <tr><td>Files you add, extracted text and values, your questions and answers, web results</td><td>Your browser tab's memory only</td><td>Until the session ends (see above)</td></tr>
-          <tr><td>Your API keys</td><td>Tab memory; each is sent only to its own provider</td><td>Until the session ends</td></tr>
-          <tr><td>Text of your own documents (or the image, for photos), your questions and the extracted values</td><td>Groq, directly from your browser, under your key</td><td>Groq's terms. Groq states it does not train on API inputs; retention depends on your Groq account's Data Controls, including an optional zero-data-retention setting.</td></tr>
-          <tr><td>Synthetic sample documents and questions about them</td><td>Google Gemini, only if you entered a Gemini key</td><td>Google's terms. Free-tier content is used to improve Google's products, which is why your own documents are never sent there.</td></tr>
-          <tr><td>General questions you ask and web search topics you confirm</td><td>Groq (built-in web search), from your browser, under your Groq key. Groq may send search queries to its web-search partners.</td><td>Groq's terms. TAXXY blocks questions that contain account numbers, emails or values copied from your documents.</td></tr>
-          <tr><td>Page requests (IP address, browser details)</td><td>GitHub Pages, which serves the site</td><td>GitHub's privacy statement</td></tr>
-          <tr><td>Files you download</td><td>Your device</td><td>Until you delete them</td></tr>
+          <tr><td>Files you add, their text and extracted figures, your document questions</td><td>Nowhere. Processed in your browser tab.</td><td>Nobody. Erased when the session ends.</td></tr>
+          <tr><td>The topic words of an <em>Ask anything</em> question (for example “Google”), and your IP address as part of the request</td><td>The GDELT Project news index (api.gdeltproject.org) and Wikipedia (en.wikipedia.org)</td><td>Those services, under their own policies. TAXXY blocks questions that look like they contain account numbers, emails or values from your documents.</td></tr>
+          <tr><td>Your IP address and browser details when you open the site</td><td>GitHub, which hosts the site (GitHub Pages)</td><td>GitHub, under the GitHub Privacy Statement</td></tr>
+          <tr><td>News articles you choose to open</td><td>The publisher's website</td><td>That publisher, under its own policy</td></tr>
         </tbody>
       </table>
-      <h2>Why</h2>
-      <p>To show you a breakdown of your document with sources, answer your questions, and run searches you ask for.</p>
-      <h2>Your choices</h2>
-      <p>Use the site without any key to try invented samples only. Use <em>End session and delete data</em> at any time. The operator doesn't keep your documents, so it has nothing to retrieve or delete. Copies sent with your own key are held under your own provider account; manage them there. Questions: [CONTACT EMAIL].</p>
-      <h2>Before relying on results</h2>
-      <p>Extracted values, calculations and answers can be wrong. Check anything important against the original document and with a qualified professional.</p>
+      <h2>What TAXXY does not do</h2>
+      <ul>
+        <li>No selling or sharing of personal information, no advertising, no profiling.</li>
+        <li>No storage on your device: nothing is written to cookies, localStorage, IndexedDB or caches. OCR's language data is loaded fresh each session and not cached.</li>
+        <li>No AI service receives your documents. Figures are copied from the file itself, and answers quote the document.</li>
+      </ul>
+      <h2>Your rights</h2>
+      <p>Because TAXXY doesn't keep personal information, there is nothing to access, correct or delete on our side. Use <em>End session</em> at any time. For data held by GitHub, GDELT, Wikipedia or a publisher, contact them. Questions: [CONTACT EMAIL].</p>
       <h2>Children</h2>
       <p>TAXXY is not intended for anyone under 18.</p>
+      <h2>Changes</h2>
+      <p>If this notice changes, the new version will be posted here with a new effective date.</p>
+      <p class="small muted"><a href="./">Back to TAXXY</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="security.html">Security</a></p>
     </main>
   </body>
 </html>

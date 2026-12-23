@@ -7,6 +7,7 @@ import { normalizeForMatch } from "./util.ts";
 export type Verification =
   | "found_in_parsed_text" // quote and value found in text TAXXY parsed itself
   | "found_in_transcription" // found only in the provider's own transcription (not independent)
+  | "found_in_ocr_text" // found in text TAXXY recognised from the page image (OCR) itself
   | "quote_not_found" // cited quote not present in the cited source
   | "value_not_in_quote" // quote found but the value isn't in it
   | "no_source" // document value without a valid source reference
@@ -18,6 +19,7 @@ export type Verification =
 export const VERIFICATION_LABELS: Record<Verification, string> = {
   found_in_parsed_text: "Found in document text",
   found_in_transcription: "Matches the provider's transcription (not independently checked)",
+  found_in_ocr_text: "Read from the page image by OCR — compare with the page",
   quote_not_found: "Cited text not found in the source — treat with caution",
   value_not_in_quote: "Value not found in the cited text — treat with caution",
   no_source: "No valid source cited — treat with caution",
@@ -51,9 +53,12 @@ function valueAppearsIn(value: string, text: string): boolean {
   return false;
 }
 
+const found = (o: "parsed" | "ocr" | "model_transcription"): Verification =>
+  o === "parsed" ? "found_in_parsed_text" : o === "ocr" ? "found_in_ocr_text" : "found_in_transcription";
+
 export function verifyField(
   f: AnalysisField,
-  sources: Map<string, { text: string; origin: "parsed" | "model_transcription" }>,
+  sources: Map<string, { text: string; origin: "parsed" | "ocr" | "model_transcription" }>,
 ): Verification {
   if (f.origin === "interpretation") return "interpretation";
   if (f.origin === "calculated") {
@@ -88,9 +93,9 @@ export function verifyField(
   if (!src) return "no_source";
   if (f.quote && normalizeForMatch(src.text).includes(normalizeForMatch(f.quote))) {
     if (!valueAppearsIn(f.value, f.quote)) return "value_not_in_quote";
-    return src.origin === "parsed" ? "found_in_parsed_text" : "found_in_transcription";
+    return found(src.origin);
   }
   // No usable quote: fall back to the value appearing in the cited source.
-  if (valueAppearsIn(f.value, src.text)) return src.origin === "parsed" ? "found_in_parsed_text" : "found_in_transcription";
+  if (valueAppearsIn(f.value, src.text)) return found(src.origin);
   return f.quote ? "quote_not_found" : "no_source";
 }

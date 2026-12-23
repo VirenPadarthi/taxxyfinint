@@ -10,22 +10,22 @@
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
-    <header class="topbar"><div class="brand"><span class="logo" aria-hidden="true">T</span><span>TAXXY</span></div></header>
+    <header class="topbar"><a class="brand" href="./" style="text-decoration:none;color:inherit"><span class="logo" aria-hidden="true">T</span><span>TAXXY</span></a></header>
     <main class="legal">
-      <h1>Security and responsible disclosure</h1>
-      <p class="notice warn">DRAFT — the operator must set the contact address before publishing.</p>
-      <h2>Report a vulnerability</h2>
-      <p>Email <strong>[SECURITY CONTACT EMAIL]</strong> with steps to reproduce. Please don't include real personal or financial data.</p>
-      <h2>How TAXXY protects documents</h2>
+      <h1>Security</h1>
+      <p class="notice warn">DRAFT. TAXXY has not been independently audited and holds no security certification.</p>
+      <h2>How TAXXY is built</h2>
       <ul>
-        <li>No server: documents are parsed in your browser and held only in memory. TAXXY uses no browser storage, cookies, analytics or third-party scripts.</li>
-        <li>A Content Security Policy only lets the page connect to Groq and Google Gemini, so a compromised page can't send data elsewhere.</li>
-        <li>TAXXY never embeds an API key in the site. Keys you enter are kept in the tab's memory only, sent only to their own provider, and erased when the session ends.</li>
-        <li>Files are format-checked from their bytes; macros, scripts, encrypted files and oversized archives are rejected; formulas are never run.</li>
-        <li>Your own documents are only ever sent to Groq. Web searches send only a topic you confirm, after checks for document values and identifiers.</li>
-        <li>GitHub Pages can't set some security headers (for example frame-ancestors). TAXXY refuses to run inside another site's frame instead.</li>
+        <li>A static website on GitHub Pages: no TAXXY server, database, accounts or API keys exist to be breached.</li>
+        <li>Documents are parsed and OCR'd in the browser. PDF reading (pdf.js) and OCR (Tesseract) are served from this site, not a CDN, and run with JavaScript evaluation disabled in pdf.js.</li>
+        <li>A Content Security Policy only allows scripts from this site and network requests to this site, the GDELT news index and Wikipedia. No third-party scripts, analytics or fonts.</li>
+        <li>Uploads are checked by their contents, not their names. PDFs with scripts, attachments or encryption, renamed files, macro workbooks and oversized files are refused with a specific message. Spreadsheets are parsed with limits against zip bombs and external entities.</li>
+        <li>Nothing is written to browser storage; ending the session clears memory and stops the OCR engine. The site refuses to run inside another site's frame.</li>
+        <li>Every build is tested in a real browser, and checked to contain no API keys, before it is published by GitHub Actions.</li>
       </ul>
-      <p>TAXXY has not had an independent security audit.</p>
+      <h2>Reporting a vulnerability</h2>
+      <p>Please report privately through GitHub's <a href="https://github.com/VirenPadarthi/taxxyfinint/security/advisories/new">security advisory form</a> or to [SECURITY CONTACT EMAIL]. Please don't include real financial documents in reports.</p>
+      <p class="small muted"><a href="./">Back to TAXXY</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a> · <a href="security.html">Security</a></p>
     </main>
   </body>
 </html>

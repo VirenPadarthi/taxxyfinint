@@ -26,13 +26,24 @@ const latin1 = (b: Uint8Array) => {
 
 const ACTIVE = /\/(JavaScript|JS|Launch|EmbeddedFile|EmbeddedFiles|RichMedia|XFA|GoToE|SubmitForm|ImportData)\b/;
 
-export function inspectPdf(bytes: Uint8Array, maxPages: number): { pageCount: number } {
+/**
+ * The PDF's structure (object dictionaries, trailer) with every stream body blanked out.
+ * Stream bodies hold page drawings, fonts and image data, whose bytes can contain "/JS" or
+ * "/Encrypt" by pure chance (a scanned page's ASCII85 image data did exactly that), so
+ * checks for active content and encryption must only look at the structure.
+ */
+export function pdfStructure(s: string): string {
+  return s.replace(/\bstream\r?\n[\s\S]*?\bendstream\b/g, "stream endstream");
+}
+
+export async function inspectPdf(bytes: Uint8Array, maxPages: number): Promise<{ pageCount: number }> {
   const head = latin1(bytes.subarray(0, 1024));
   if (!head.startsWith("%PDF-")) throw new HttpError(422, "not_pdf", "This file is not a valid PDF.");
   const s = latin1(bytes);
   if (!/%%EOF\s*$/.test(s.slice(-2048))) throw new HttpError(422, "corrupt_file", "The PDF appears to be incomplete or damaged.");
-  if (/\/Encrypt\b/.test(s)) throw new HttpError(422, "encrypted_file", "Password-protected or encrypted PDFs are not supported.");
-  if (ACTIVE.test(s)) {
+  const structure = pdfStructure(s);
+  if (/\/Encrypt\b/.test(structure)) throw new HttpError(422, "encrypted_file", "Password-protected or encrypted PDFs are not supported. Remove the password (for example, print it to a new PDF) and try again.");
+  if (ACTIVE.test(structure) || ACTIVE.test(await objectStreamText(bytes, s))) {
     throw new HttpError(422, "active_content", "This PDF contains scripts, attachments or interactive content, which TAXXY doesn't accept. Print it to a new PDF and try again.");
   }
   // Object streams can hide /JavaScript from a plain scan; flag them for a deeper check later.
@@ -40,6 +51,21 @@ export function inspectPdf(bytes: Uint8Array, maxPages: number): { pageCount: nu
   if (pageCount === 0) throw new HttpError(422, "corrupt_file", "The PDF has no readable pages.");
   if (pageCount > maxPages) throw new HttpError(422, "too_many_pages", `The PDF has more than ${maxPages} pages.`);
   return { pageCount };
+}
+
+/** Decompressed contents of /Type /ObjStm object streams, where dictionaries (and /JavaScript) can hide. */
+async function objectStreamText(bytes: Uint8Array, s: string): Promise<string> {
+  let out = "";
+  for (const [, o] of indexObjects(bytes, s)) {
+    if (o.streamStart < 0 || !/\/Type\s*\/ObjStm\b/.test(o.dict) || !/\/FlateDecode\b/.test(o.dict)) continue;
+    try {
+      out += latin1(await inflateBounded(bytes.subarray(o.streamStart, o.streamEnd), "deflate", 8 * 1024 * 1024)) + "\n";
+    } catch {
+      /* unreadable object stream: the structure scan above still applies */
+    }
+    if (out.length > 16 * 1024 * 1024) break;
+  }
+  return out;
 }
 
 function countPages(s: string): number {
@@ -223,7 +249,7 @@ async function streamText(bytes: Uint8Array, o: PdfObject, budget: { left: numbe
 }
 
 export async function extractPdfText(bytes: Uint8Array, maxPages: number, maxInflate = 40 * 1024 * 1024): Promise<PdfInfo> {
-  const { pageCount } = inspectPdf(bytes, maxPages);
+  const { pageCount } = await inspectPdf(bytes, maxPages);
   const s = latin1(bytes);
   const objs = indexObjects(bytes, s);
   const budget = { left: maxInflate };

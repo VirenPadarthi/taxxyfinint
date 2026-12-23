@@ -60,6 +60,12 @@ const LOCAL: Record<string, Omit<FriendlyError, "code" | "ref" | "retryable">> =
   live_chat_off: { title: "Pick a suggested question", message: "Free-form questions need an API key." },
   quota_exceeded: { title: "Limit reached", message: "This session has reached one of its limits." },
   offline: { title: "You're offline", message: "TAXXY can still show what's already on screen, but it can't reach the AI service.", hint: "Reconnect and try again." },
+  reader_unavailable: { title: "The PDF reader didn't load", message: "TAXXY's PDF reader couldn't start in this browser.", hint: "Check your connection and reload the page (this ends the session)." },
+  ocr_unavailable: { title: "Text recognition (OCR) isn't available here" , message: "TAXXY couldn't start OCR in this browser, so it can't read scans or photos. Text PDFs, spreadsheets, CSVs and text files still work.", hint: "Try a recent version of Chrome, Edge, Firefox or Safari." },
+  news_busy: { title: "The news service is busy", message: "TAXXY's free news source allows only a few searches at a time.", hint: "Wait about 10 seconds and press Retry." },
+  news_unreachable: { title: "Couldn't reach the news service", message: "Your browser couldn't connect to the news source. You may be offline, or a network filter or ad blocker blocked it.", hint: "Check your connection and press Retry." },
+  news_unavailable: { title: "The news service isn't answering", message: "The free news source had a problem.", hint: "Try again in a minute." },
+  bad_topic: { title: "Try a more specific question", message: "Ask about a company, person or topic, for example “What's the latest news about Google?”." },
   internal: { title: "Something went wrong", message: "TAXXY hit an unexpected problem. Your documents are still only in this tab.", hint: "Try again. If it keeps happening, reload the page (this ends the session)." },
 };
 
@@ -73,7 +79,7 @@ export function toFriendly(e: unknown, provider = "", wording?: ProviderWording)
   if (e instanceof HttpError) {
     const known = LOCAL[e.code];
     // File-validation errors already carry precise, safe wording.
-    return { code: e.code, ref, retryable: e.status >= 500 || e.status === 429 || e.code.startsWith("needs_"), title: known?.title ?? "That didn't work", message: known?.message ?? e.publicMessage, hint: known?.hint };
+    return { code: e.code, ref, retryable: e.status >= 500 || e.status === 429 || e.code.startsWith("needs_"), title: known?.title ?? "That didn't work", message: e.code === "bad_topic" ? e.publicMessage : (known?.message ?? e.publicMessage), hint: known?.hint };
   }
   if (typeof navigator !== "undefined" && navigator.onLine === false) return { code: "offline", ref, retryable: true, ...LOCAL.offline };
   return { code: "internal", ref, retryable: true, ...LOCAL.internal };
