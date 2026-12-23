@@ -1,0 +1,22 @@
+# Temporary live probe. Removed after use.
+name: Probe
+on:
+  push:
+    branches: [probe-news]
+permissions: { contents: read }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: GDELT now
+        run: |
+          set +e
+          for i in 1 2 3; do
+            curl -sS -m 40 -o g.json -w "HTTP %{http_code} in %{time_total}s\n" -H "Origin: https://virenpadarthi.github.io" "https://api.gdeltproject.org/api/v2/doc/doc?query=Google%20sourcelang:english&mode=artlist&format=json&maxrecords=5&timespan=7d&sort=hybridrel"
+            head -c 200 g.json; echo; sleep 7
+          done
+      - name: Hacker News (Algolia) CORS + data
+        run: |
+          curl -sS -D h.txt -o h.json -H "Origin: https://virenpadarthi.github.io" "https://hn.algolia.com/api/v1/search_by_date?query=Google&tags=story&numericFilters=created_at_i%3E$(( $(date +%s) - 604800 ))&hitsPerPage=5"
+          grep -i "HTTP/\|access-control" h.txt
+          python3 -c "import json;d=json.load(open('h.json'));[print(h.get('created_at'),h.get('url'),h.get('title')[:80]) for h in d['hits']]"
