@@ -1,7 +1,10 @@
 // "Ask anything": live news and background, straight from the visitor's browser, no API key.
 //
-// Recent reporting: the GDELT DOC 2.0 API (free, no key, CORS-enabled; asks for at most one request
-// every 5 seconds per client). Background: Wikipedia (clearly labelled, not news).
+// Live sources, queried in parallel and labelled separately (all free, no key, browser-accessible):
+//   - GDELT DOC 2.0 API: global news index (asks for at most one request every 5 s per client and
+//     often answers 429 or slowly, so it has a time limit and retries).
+//   - Hacker News search (Algolia): recent stories people shared, mostly tech and business.
+//   - Wikipedia: background, clearly labelled as not news.
 // Only the topic words of the question are sent. Nothing from uploaded documents is ever included,
 // and the question is screened for identifiers first.
 
@@ -23,7 +26,12 @@ export interface Background {
 export interface NewsAnswer {
   question: string;
   topic: string;
+  /** News articles from the GDELT index. */
   recent: NewsArticle[];
+  /** Stories shared on Hacker News in the same window (with their points). */
+  community: (NewsArticle & { points: number; discussion: string })[];
+  /** Which sources answered. */
+  status: { gdelt: "ok" | "busy" | "unreachable" | "error"; hn: "ok" | "unreachable" | "error" };
   background: Background | null;
   windowDays: number;
   retrievedAt: number;
@@ -32,6 +40,8 @@ export interface NewsAnswer {
 }
 
 const GDELT = "https://api.gdeltproject.org/api/v2/doc/doc";
+const HN = "https://hn.algolia.com/api/v1/search";
+const ATTEMPT_MS = 18_000;
 const WIKI = "https://en.wikipedia.org";
 const WINDOW_DAYS = 7;
 const MIN_GAP_MS = 5500;
@@ -66,6 +76,16 @@ export function gdeltDate(s: unknown): string | null {
   return m ? `${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}Z` : null;
 }
 
+/** The caller's signal plus a time limit (works in browsers without AbortSignal.any). */
+function withTimeout(signal: AbortSignal, ms: number): AbortSignal {
+  const ac = new AbortController();
+  const t = setTimeout(() => ac.abort(new DOMException("timeout", "TimeoutError")), ms);
+  const stop = () => (clearTimeout(t), ac.abort(signal.reason));
+  if (signal.aborted) stop();
+  else signal.addEventListener("abort", stop, { once: true });
+  return ac.signal;
+}
+
 const sleep = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve, reject) => {
     const t = setTimeout(resolve, ms);
@@ -83,9 +103,15 @@ async function gdelt(topic: string, fetchImpl: typeof fetch, signal: AbortSignal
     lastGdelt = Date.now();
     let res: Response;
     try {
-      res = await fetchImpl(url, { cache: "no-store", signal, credentials: "omit", referrerPolicy: "no-referrer" });
+      res = await fetchImpl(url, { cache: "no-store", signal: withTimeout(signal, ATTEMPT_MS), credentials: "omit", referrerPolicy: "no-referrer" });
     } catch (e) {
       if (signal.aborted) throw e;
+      // GDELT drops or stalls connections when busy (its rate-limit replies can also lack CORS headers,
+      // which the browser reports as a network error). Try again once, then give up.
+      if (attempt < 1) {
+        onWait("The news index is slow to answer; trying again…");
+        continue;
+      }
       throw new HttpError(503, "news_unreachable", "Couldn't reach the news service. Check your connection and try again.");
     }
     const text = await res.text();
@@ -120,6 +146,42 @@ async function gdelt(topic: string, fetchImpl: typeof fetch, signal: AbortSignal
   throw new HttpError(429, "news_busy", "The free news service is busy right now. Wait about 10 seconds and press Retry.");
 }
 
+/** Recent Hacker News stories about the topic (with a link to the article), newest first. */
+async function hackerNews(topic: string, fetchImpl: typeof fetch, signal: AbortSignal, nowMs: number): Promise<NewsAnswer["community"]> {
+  const since = Math.floor(nowMs / 1000) - WINDOW_DAYS * 86400;
+  const res = await fetchImpl(
+    `${HN}?${new URLSearchParams({ query: topic, tags: "story", numericFilters: `created_at_i>${since},points>=15`, hitsPerPage: "30" })}`,
+    { cache: "no-store", signal: withTimeout(signal, ATTEMPT_MS), credentials: "omit", referrerPolicy: "no-referrer" },
+  );
+  if (!res.ok) throw new HttpError(503, "news_unavailable", "Hacker News search didn't answer.");
+  const data = (await res.json()) as { hits?: Record<string, unknown>[] };
+  const words = topic.toLowerCase().split(" ").filter((w) => w.length >= 2);
+  const out: NewsAnswer["community"] = [];
+  for (const h of data.hits ?? []) {
+    const url = typeof h["url"] === "string" ? h["url"] : "";
+    const title = typeof h["title"] === "string" ? h["title"].trim() : "";
+    // Only stories that link to an article and actually name the topic in the title.
+    if (!/^https?:\/\//.test(url) || !title || !words.every((w) => title.toLowerCase().includes(w))) continue;
+    if (/^(show|ask|launch|tell) hn\b/i.test(title)) continue;
+    let domain = "";
+    try {
+      domain = new URL(url).hostname.replace(/^www\./, "");
+    } catch {
+      continue;
+    }
+    out.push({
+      title: title.slice(0, 200),
+      url,
+      domain,
+      date: typeof h["created_at"] === "string" ? h["created_at"] : null,
+      country: null,
+      points: typeof h["points"] === "number" ? h["points"] : 0,
+      discussion: `https://news.ycombinator.com/item?id=${String(h["objectID"] ?? "")}`,
+    });
+  }
+  return out.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "")).slice(0, 8);
+}
+
 async function wikipedia(topic: string, fetchImpl: typeof fetch, signal: AbortSignal): Promise<Background | null> {
   try {
     const s = await fetchImpl(`${WIKI}/w/api.php?${new URLSearchParams({ action: "query", list: "search", srsearch: topic, srlimit: "1", format: "json", origin: "*" })}`, { cache: "no-store", signal, credentials: "omit" });
@@ -145,14 +207,38 @@ export async function askNews(
 ): Promise<NewsAnswer> {
   const topic = topicOf(question);
   if (topic.length < 2) throw new HttpError(400, "bad_topic", "Ask about a specific company, person or topic, for example “What's the latest news about Google?”.");
-  const [recent, background] = await Promise.all([gdelt(topic, fetchImpl, signal, onWait), wikipedia(topic, fetchImpl, signal)]);
+  const [g, h, background] = await Promise.all([
+    gdelt(topic, fetchImpl, signal, onWait).then(
+      (v) => ({ ok: true as const, v }),
+      (e: unknown) => {
+        if (signal.aborted) throw e;
+        return { ok: false as const, e };
+      },
+    ),
+    hackerNews(topic, fetchImpl, signal, now()).then(
+      (v) => ({ ok: true as const, v }),
+      () => ({ ok: false as const, e: null }),
+    ),
+    wikipedia(topic, fetchImpl, signal),
+  ]);
+  if (!g.ok && (g.e as HttpError)?.code === "bad_topic") throw g.e;
+  if (!g.ok && !h.ok) throw g.e; // nothing live answered: report GDELT's (more specific) error
+  const recent = g.ok ? g.v : [];
+  const community = h.ok ? h.v : [];
+  const gStatus = g.ok ? "ok" : (g.e as HttpError)?.code === "news_busy" ? "busy" : (g.e as HttpError)?.code === "news_unreachable" ? "unreachable" : "error";
+  let note: string | null = null;
+  if (!g.ok) note = "The GDELT news index didn't answer in time (it limits free use and is sometimes busy), so only the other live sources are shown. Press Ask again in a few seconds for the full news list.";
+  else if (!recent.length && !community.length) note = `No news about “${topic}” was found from the past ${WINDOW_DAYS} days. Try a different or broader topic.`;
+  else if (!recent.length) note = `The news index had no articles about “${topic}” from the past ${WINDOW_DAYS} days.`;
   return {
     question,
     topic,
     recent,
+    community,
+    status: { gdelt: gStatus, hn: h.ok ? "ok" : "unreachable" },
     background,
     windowDays: WINDOW_DAYS,
     retrievedAt: now(),
-    note: recent.length ? null : `No news articles about “${topic}” were found from the past ${WINDOW_DAYS} days. Try a different or broader topic.`,
+    note,
   };
 }

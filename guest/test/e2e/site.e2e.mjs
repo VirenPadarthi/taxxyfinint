@@ -60,6 +60,9 @@ await ctx.route("**/*", (route) => {
       ] }),
     });
   }
+  if (u.startsWith("https://hn.algolia.com/")) {
+    return route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: JSON.stringify({ hits: [{ title: "Google releases a new chip", url: "https://blog.example/google-chip", created_at: new Date(Date.now() - 7200e3).toISOString(), points: 210, objectID: "42" }] }) });
+  }
   if (u.startsWith("https://en.wikipedia.org/w/api.php")) return route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: JSON.stringify({ query: { search: [{ title: "Google" }] } }) });
   if (u.startsWith("https://en.wikipedia.org/api/rest_v1/")) return route.fulfill({ status: 200, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: JSON.stringify({ type: "standard", title: "Google", extract: "Google LLC is an American technology company.", content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/Google" } } }) });
   return route.abort();
@@ -199,7 +202,9 @@ await step("Ask anything (news responses MOCKED here): recent articles with date
   await page.getByRole("button", { name: "What's the latest news about Google?" }).click();
   await page.getByRole("link", { name: "Google announces new AI features" }).waitFor({ timeout: 30000 });
   const t = await mainText();
-  assert.match(t, /Recent reporting · past 7 days · 2 articles/i);
+  assert.match(t, /Recent reporting · news index · past 7 days · 2 articles/i);
+  assert.match(t, /Recently shared on Hacker News/i);
+  await page.getByRole("link", { name: "Google releases a new chip" }).waitFor();
   assert.match(t, /Dec 22, 2026/);
   assert.match(t, /Background · Wikipedia \(not news\)/i);
   const g = outbound.find((u) => u.startsWith("https://api.gdeltproject.org/"));
@@ -236,7 +241,7 @@ await step("no console errors or CSP violations; no request to any other host ex
   const bad = consoleErrors.filter((e) => !/Failed to load resource: the server responded with a status of 4\d\d/.test(e));
   assert.deepEqual(bad, []);
   const hosts = [...new Set(outbound.map((u) => new URL(u).host))].sort();
-  assert.deepEqual(hosts.filter((h) => !["api.gdeltproject.org", "en.wikipedia.org"].includes(h)), []);
+  assert.deepEqual(hosts.filter((h) => !["api.gdeltproject.org", "hn.algolia.com", "en.wikipedia.org"].includes(h)), []);
 });
 
 await browser.close();

@@ -105,7 +105,7 @@ function TopBar({ ws, onEnd }: { ws: Engine.Workspace | null; onEnd: (why: "user
   return (
     <header className="sticky top-0 z-30 border-b border-border/60 bg-background/70 backdrop-blur-xl">
       <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-3 px-4 py-4 sm:px-6">
-        <Link to="/" className="text-sm font-semibold tracking-[0.28em]">
+        <Link to="./" className="text-sm font-semibold tracking-[0.28em]">
           TAXXY
         </Link>
         {ws ? (
@@ -182,8 +182,8 @@ function Intro({ ready, ended, onStart }: { ready: boolean; ended: null | "user"
             End the session, close or reload the tab, stay idle 15 minutes, or reach 60 minutes, and it's all gone.
           </Point>
           <Point title="News questions go to public sources">
-            For “Ask anything”, only the topic of your question is sent to the GDELT news index and Wikipedia. Never your
-            documents.
+            For “Ask anything”, only the topic of your question is sent to public news and reference sources (GDELT, Hacker
+            News search, Wikipedia). Never your documents.
           </Point>
           <Point title="Read, not guessed">
             Every figure is copied from the file with a link to its page, sheet or row. Unclear OCR readings are marked.
@@ -585,7 +585,7 @@ function AskAnything({ lib, ws }: { lib: Lib; ws: Engine.Workspace }) {
           ))}
         </div>
         <p className="mt-5 text-xs leading-relaxed text-muted-foreground">
-          Only the topic of your question is sent, to the GDELT news index and Wikipedia; never your documents. Questions that
+          Only the topic of your question is sent, to the GDELT news index, Hacker News search and Wikipedia; never your documents. Questions that
           look like they contain account numbers or other personal details are blocked.
         </p>
       </Card>
@@ -625,10 +625,17 @@ function NewsCard({ answer }: { answer: Engine.NewsAnswer }) {
       <p className="text-[0.6875rem] font-medium uppercase tracking-[0.18em] text-muted-foreground">Question</p>
       <h2 className="mt-1.5 text-lg font-medium tracking-tight">{answer.question}</h2>
 
+      {answer.note ? (
+        <div className="mt-4">
+          <Notice tone="warn" title={answer.status.gdelt === "ok" ? "Limited results" : "One news source didn't answer"}>
+            {answer.note}
+          </Notice>
+        </div>
+      ) : null}
       <div className="mt-5">
         <p className="flex items-center gap-2 text-[0.6875rem] font-medium uppercase tracking-[0.18em] text-muted-foreground">
           <Clock className="h-3.5 w-3.5" strokeWidth={1.7} />
-          Recent reporting · past {answer.windowDays} days · {answer.recent.length} article{answer.recent.length === 1 ? "" : "s"}
+          Recent reporting · news index · past {answer.windowDays} days · {answer.recent.length} article{answer.recent.length === 1 ? "" : "s"}
         </p>
         {answer.recent.length ? (
           <>
@@ -657,13 +664,39 @@ function NewsCard({ answer }: { answer: Engine.NewsAnswer }) {
             </ol>
           </>
         ) : (
-          <p className="mt-3">
-            <Notice tone="warn" title="No recent articles found">
-              {answer.note}
-            </Notice>
+          <p className="mt-2 text-[0.875rem] text-muted-foreground">
+            {answer.status.gdelt === "ok" ? "No articles in the news index for this topic." : "Not available right now."}
           </p>
         )}
       </div>
+
+      {answer.community.length ? (
+        <div className="mt-6">
+          <p className="text-[0.6875rem] font-medium uppercase tracking-[0.18em] text-muted-foreground">
+            Recently shared on Hacker News · past {answer.windowDays} days · {answer.community.length}
+          </p>
+          <ol className="mt-3 space-y-2">
+            {answer.community.map((r) => (
+              <li key={r.url} className="metal-edge rounded-2xl px-4 py-3">
+                <a href={r.url} target="_blank" rel="noopener noreferrer nofollow" className="block text-[0.9375rem] font-medium leading-snug hover:underline">
+                  {r.title}
+                </a>
+                <span className="mt-1 flex flex-wrap items-center gap-x-2 text-[0.75rem] text-muted-foreground">
+                  <Globe className="h-3 w-3" strokeWidth={1.7} />
+                  <span>{r.domain}</span>
+                  <span>· {when(r.date)}</span>
+                  <span>
+                    ·{" "}
+                    <a href={r.discussion} target="_blank" rel="noopener noreferrer nofollow" className="underline underline-offset-2">
+                      {r.points} points, discussion
+                    </a>
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : null}
 
       {answer.background ? (
         <div className="mt-6 border-t border-border/60 pt-5">
@@ -676,9 +709,12 @@ function NewsCard({ answer }: { answer: Engine.NewsAnswer }) {
       ) : null}
 
       <p className="mt-5 text-[0.6875rem] leading-relaxed text-muted-foreground">
-        Retrieved live {new Date(answer.retrievedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })} from the GDELT
-        Project news index{answer.background ? " and Wikipedia" : ""}. TAXXY lists headlines; it doesn't write or summarise them
-        with AI, and it doesn't vouch for any outlet. Not financial advice.
+        Retrieved live {new Date(answer.retrievedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })} from
+        {[answer.status.gdelt === "ok" ? " the GDELT Project news index" : "", answer.status.hn === "ok" ? " Hacker News search" : "", answer.background ? " Wikipedia" : ""]
+          .filter(Boolean)
+          .join(",")}
+        . TAXXY lists headlines and links; it doesn't write or summarise them with AI, and it doesn't vouch for any outlet. Not
+        financial advice.
       </p>
     </Card>
   );
